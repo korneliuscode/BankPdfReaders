@@ -13,7 +13,10 @@ Enthalten sind heute die Reader für **Consorsbank** und **DAB**.
 |---|---|---|
 | `src/Generated/` | übersetzter Parser-Rahmen (`PDFParser`, `AbstractPDFExtractor`, `ExtractorUtils`, …), die Reader `ConsorsbankPDFExtractor` und `DABPDFExtractor`, Meldungstexte und Währungen | nie, wird neu erzeugt |
 | `src/Runtime/` | Java-Bibliothek unter Java-Namen (Collections, Regex, BigDecimal, Datum, Zahlenformate) und ein schlankes PP-Modell | ja |
-| `src/PdfText/` | Text aus dem PDF (PdfPig) im Layout von PDFBox | ja |
+| `src/PdfText/` | Text aus dem PDF (PdfPig) im Layout von PDFBox 3 oder 1.8 | ja |
+| `src/Import/` | `PdfImport`: liest wie PP mit dem Text von PDFBox 3 und, wenn kein Reader etwas findet, mit dem von PDFBox 1.8 | ja |
+| `src/Extensions/` | eigene Reader, wo PP nicht alles liest: der Kontoauszug von Consorsbank und DAB mit allen Buchungen und Salden | ja |
+| `src/Checks/` | Rechner, der die gelesenen Zahlen gegeneinander prüft, ohne selbst Dokumente zu lesen | ja |
 | `tests/Generated/` | übersetzte PP-Tests und Prüf-Matcher | nie, wird neu erzeugt |
 | `tests/TestData/` | Testtexte von PP | nie, wird kopiert |
 | `tools/transpiler/` | Übersetzer (JavaParser) und seine Einstellungen `known.txt` | ja |
@@ -40,9 +43,22 @@ Stück, Wertpapier, Steuern und Gebühren. Weitere Befehle:
 |---|---|
 | `text <datei.pdf>` | den Text, wie die Reader ihn sehen |
 | `compare <datei.pdf> <debug.txt>` | jede Zeile des Texts, den PP unter **Datei › Importieren › Debug: Text aus PDF extrahieren** speichert: gleich, nur Leerzeichen anders, anders aufgeteilt oder anders |
+| `statement <datei.pdf>` | einen Kontoauszug mit allen Buchungen und der Prüfung Saldo alt + Buchungen = Saldo neu |
 | `glyphs <datei.pdf>` | jede Glyphe mit den Feldern von PDFBox' `TextPosition`, zum Vergleich Glyphe für Glyphe mit PDFBox |
 
+`text` und `glyphs` nehmen `1.8` als zweites Argument für den Text von PDFBox 1.8.
+
 Belege enthalten persönliche Daten: Sie gehören nie in dieses Repository, auch nicht ihre Texte.
+Lokale Messungen gehören nach `belege-lokal/`, das Git ignoriert. Mit `BANKPDF_BELEGE` (Ordner,
+getrennt durch `;`) prüfen die Tests zusätzlich, dass jeder Kontoauszug darin aufgeht; sie
+geben dabei nur Anzahlen aus.
+
+## Ergänzungen
+
+Der übersetzte Code von PP wird nie von Hand geändert, damit ein Update von PP ihn einfach neu
+erzeugen kann. Was PP nicht liest, steht in eigenen Readern unter `src/Extensions/`, die nicht
+vom übersetzten Code abhängen. Heute: der Kontoauszug von Consorsbank und DAB mit jeder Buchung,
+auch den Wertpapierbuchungen, die PP den Abrechnungen überlässt.
 
 ## Neu übersetzen
 

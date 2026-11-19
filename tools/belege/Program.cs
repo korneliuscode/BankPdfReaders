@@ -2,6 +2,7 @@
 //   belege text <file.pdf>                 text as the readers see it
 //   belege read <file.pdf|file.txt>...     items and errors of every document
 //   belege compare <file.pdf> <debug.txt>  our text against PP's "Debug: Text aus PDF extrahieren"
+//   belege statement <file.pdf|file.txt>    a statement of an account with all bookings and its balance check
 //   belege glyphs <file.pdf>               every glyph with the fields of PDFBox's TextPosition
 using System;
 using System.IO;
@@ -30,6 +31,8 @@ static class Program
                 return failed == 0 ? 0 : 1;
             case "compare":
                 return Compare(args[1], args[2]);
+            case "statement":
+                return Statement(args[1]);
             case "glyphs":
                 foreach (var g in PdfTextStripper.Glyphs(args[1], args.Length > 2 && args[2] == "1.8" ? PdfBoxVersion.V1_8 : PdfBoxVersion.V3)) Console.WriteLine(g);
                 return 0;
@@ -57,6 +60,22 @@ static class Program
         }
         if (reader == null) Console.WriteLine("   kein Reader erkennt das Dokument");
         return reader != null;
+    }
+
+    /// <summary>A statement of an account read completely, with the check of its balance.</summary>
+    static int Statement(string file)
+    {
+        var text = file.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? PdfTextStripper.GetText(file, int.MaxValue, PdfBoxVersion.V1_8) : File.ReadAllText(file);
+        var statement = PdfBelege.Extensions.ConsorsbankStatement.Read(text);
+        Console.WriteLine("== " + Path.GetFileName(file));
+        if (statement == null) { Console.WriteLine("   kein Kontoauszug"); return 1; }
+        Console.WriteLine($"   {statement.AccountType} {statement.AccountNumber} {statement.Currency}, Auszug {statement.Number} vom {statement.Date:dd.MM.yyyy}");
+        Console.WriteLine($"   Saldo alt {statement.OpeningBalance:N2}, neu {statement.ClosingBalance:N2}");
+        foreach (var b in statement.Bookings)
+            Console.WriteLine($"     {b.BookingDate:dd.MM.yyyy} {b.ValueDate:dd.MM.yyyy} {b.Amount,12:N2} {b.Kind,-10} {b.Type}{(b.Wkn != null ? " WKN " + b.Wkn : "")}{(b.Trade != null ? " " + b.Trade : "")}");
+        var check = PdfBelege.Checks.Calculator.StatementBalance(statement);
+        Console.WriteLine($"   {(check.Passed ? "OK" : "FEHLER")}: {check.Name}" + (check.Passed ? "" : $" (Differenz {check.Difference:N2})"));
+        return check.Passed ? 0 : 1;
     }
 
     static string Describe(Extractor.Item item)
