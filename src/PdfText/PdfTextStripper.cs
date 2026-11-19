@@ -1,7 +1,7 @@
 // Text of a PDF in the layout the readers of Portfolio Performance expect: the output of PDFBox's
 // PDFTextStripper with sortByPosition = true. The rules for lines and word gaps follow PDFBox
 // (Apache License 2.0): characters that overlap vertically form a line, ordered from left to right;
-// a gap wider than half a character inserts a blank.
+// a gap wider than the smaller of half a blank and 0.3 of the average character width inserts a blank.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -78,25 +78,29 @@ namespace PdfBelege.PdfText
         {
             var sb = new StringBuilder();
             Letter previous = null;
-            double widthSum = 0;
-            int count = 0;
+            double previousAverageCharWidth = -1;
+            double lastSpaceWidth = -1;
             foreach (var l in line)
             {
+                double charWidth = l.Value.Length > 0 ? l.Width / l.Value.Length : l.Width;
+                // PDFBox: the expected width of a blank is the mean of this and the previous blank width,
+                // the average character width a running mean of the previous and this character.
+                double averageCharWidth = previousAverageCharWidth < 0 ? charWidth : (previousAverageCharWidth + charWidth) / 2;
+                double spaceWidth = l.Value == " " && l.Width > 0 ? l.Width : averageCharWidth;
                 if (previous != null)
                 {
-                    double averageCharWidth = count > 0 ? widthSum / count : l.Width;
-                    double spaceWidth = l.Width > 0 && l.Value == " " ? l.Width : averageCharWidth;
-                    double deltaSpace = (spaceWidth + averageCharWidth) / 2 * SpacingTolerance;
+                    double deltaSpace = (lastSpaceWidth < 0 ? spaceWidth : (spaceWidth + lastSpaceWidth) / 2) * SpacingTolerance;
                     double deltaCharWidth = averageCharWidth * AverageCharTolerance;
-                    double endOfLast = previous.EndBaseLine.X;
-                    double gap = l.StartBaseLine.X - endOfLast;
+                    double gap = l.StartBaseLine.X - previous.EndBaseLine.X;
                     bool lastIsSpace = sb.Length > 0 && sb[sb.Length - 1] == ' ';
-                    if (!lastIsSpace && l.Value != " " && gap > Math.Min(deltaSpace, deltaCharWidth + deltaSpace))
+                    // A blank goes in when the gap exceeds the smaller of both estimates.
+                    if (!lastIsSpace && l.Value != " " && gap > Math.Min(deltaSpace, deltaCharWidth))
                         sb.Append(' ');
                 }
                 if (!(l.Value == " " && sb.Length > 0 && sb[sb.Length - 1] == ' '))
                     sb.Append(l.Value);
-                if (l.Value != " ") { widthSum += l.Width; count++; }
+                if (l.Value != " ") previousAverageCharWidth = averageCharWidth;
+                lastSpaceWidth = spaceWidth;
                 previous = l;
             }
             return sb.ToString().TrimEnd();
