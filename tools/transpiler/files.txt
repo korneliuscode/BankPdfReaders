@@ -1,0 +1,8 @@
+# Sources of Portfolio Performance that are translated, relative to name.abuchen.portfolio/src/name/abuchen/portfolio.
+datatransfer/pdf/PDFParser.java
+datatransfer/pdf/AbstractPDFExtractor.java
+datatransfer/ExtractorUtils.java
+datatransfer/DocumentContext.java
+datatransfer/ExtrExchangeRate.java
+datatransfer/pdf/ConsorsbankPDFExtractor.java
+datatransfer/pdf/DABPDFExtractor.java

@@ -1,0 +1,5 @@
+# PP test sources that are translated, relative to name.abuchen.portfolio.tests/src/name/abuchen/portfolio.
+datatransfer/ExtractorMatchers.java
+datatransfer/ExtractorTestUtilities.java
+datatransfer/pdf/consorsbank/ConsorsbankPDFExtractorTest.java
+datatransfer/pdf/dab/DABPDFExtractorTest.java

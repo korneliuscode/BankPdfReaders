@@ -1,0 +1,57 @@
+# Arity of X::new method references (target constructor arguments).
+ctor TransactionItem 1
+ctor BuySellEntryItem 1
+ctor AccountAmountTransactionHelper 0
+ctor SecurityListHelper 0
+ctor ExchangeRateHelper 0
+ctor DividendTaxTransactionHelper 0
+ctor TaxAmountTransactionHelper 0
+ctor SharesListHelper 0
+ctor DividendTransactionHelper 0
+ctor DividendTaxHelper 0
+ctor FeeTaxTransactionHelper 0
+ctor FeeRefundTransactionHelper 0
+ctor DividendTaxesTransactionListHelper 0
+ctor AccountTransferEntry 0
+# Type::method references: 0 = instance method on the argument, n = static with n arguments.
+ctor TextUtil::stripBlanksAndUnderscores 1
+ctor TextUtil::trim 1
+ctor Map::putAll 2
+# Bound method references obj::m and their arity.
+ctor bound::assignDepositRemoval 2
+ctor bound::contains 1
+# Base classes that are not translated.
+super TransactionContext TypedMap
+# Anonymous classes, replaced by hand-ported classes in src/Runtime.
+anonymous PDFParser.java:454 new OneOfSection<T>(this, subSections, isOptional)
+# Methods that need PP's online services (crypto lookup); no Consorsbank or DAB document uses them.
+drop AbstractPDFExtractor.lookupCoin
+drop AbstractPDFExtractor.lookupCryptoProvider
+drop AbstractPDFExtractor.getOrCreateCryptoCurrency
+skipimport name.abuchen.portfolio.online
+# Members Java leaves implicit in abstract classes that implement an interface.
+inject AbstractPDFExtractor public abstract string getLabel();
+# Methods of hand-ported base classes, so overrides are declared as such.
+Item.getSubject
+Item.getSecurity
+Item.setSecurity
+Item.getTypeInformation
+Item.getDate
+Item.setNote
+Item.apply
+Item.getAmount
+Item.getShares
+Item.getSource
+TypedMap.put
+TypedMap.putAll
+TypedMap.get
+# Nested types of Extractor, which Java classes reach by implementing the interface.
+using static name.abuchen.portfolio.datatransfer.Extractor
+functional SplittingStrategy
+# Hamcrest base classes of the test matchers.
+TypeSafeDiagnosingMatcher.matchesSafely
+TypeSafeDiagnosingMatcher.describeTo
+BaseMatcher.describeTo
+BaseMatcher.matches
+inject AbstractPDFExtractor public virtual List<Item> extract(List<InputFile> files, List<Exception> errors) => Extractor.ExtractAll(this, files, errors);
+ctor AssertionError 0
