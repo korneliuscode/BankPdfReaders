@@ -27,9 +27,11 @@ namespace PdfBelege.Import
 
     public static class PdfImport
     {
-        /// <summary>The readers this package holds, in the order PP tries them.</summary>
-        public static AbstractPDFExtractor[] Readers() =>
-            new AbstractPDFExtractor[] { new ConsorsbankPDFExtractor(new Client()), new DABPDFExtractor(new Client()) };
+        /// <summary>
+        /// The readers this package holds, in the order PP's PDFImportAssistant tries them; the list is
+        /// written with the translation (Generated/Readers.g.cs).
+        /// </summary>
+        public static AbstractPDFExtractor[] Readers() => ReaderList.All(new Client());
 
         /// <summary>Reads a PDF with the text of PDFBox 3, and with that of PDFBox 1.8 when no reader finds anything.</summary>
         public static DocumentResult Read(string pdfPath)
