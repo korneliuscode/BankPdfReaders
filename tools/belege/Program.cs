@@ -22,7 +22,7 @@ static class Program
         switch (args[0])
         {
             case "text":
-                Console.Write(PdfTextStripper.GetText(args[1]));
+                Console.Write(PdfTextStripper.GetText(args[1], int.MaxValue, args.Length > 2 && args[2] == "1.8" ? PdfBoxVersion.V1_8 : PdfBoxVersion.V3));
                 return 0;
             case "read":
                 int failed = 0;
@@ -31,7 +31,7 @@ static class Program
             case "compare":
                 return Compare(args[1], args[2]);
             case "glyphs":
-                foreach (var g in PdfTextStripper.Glyphs(args[1])) Console.WriteLine(g);
+                foreach (var g in PdfTextStripper.Glyphs(args[1], args.Length > 2 && args[2] == "1.8" ? PdfBoxVersion.V1_8 : PdfBoxVersion.V3)) Console.WriteLine(g);
                 return 0;
             default:
                 Console.Error.WriteLine("unknown command " + args[0]);
@@ -43,25 +43,20 @@ static class Program
 
     static bool Read(string file)
     {
-        var text = TextOf(file);
-        Console.WriteLine("== " + Path.GetFileName(file));
-        // Like PP's import: every reader tries the document; the readers that find items count.
-        var results = new System.Collections.Generic.List<(string Label, List<Extractor.Item> Items, List<Exception> Errors)>();
-        foreach (AbstractPDFExtractor extractor in new AbstractPDFExtractor[] { new ConsorsbankPDFExtractor(new Client()), new DABPDFExtractor(new Client()) })
-        {
-            var errors = new ArrayList<Exception>();
-            var items = extractor.extract(PDFInputFile.createTestCase(Path.GetFileName(file), text), errors);
-            results.Add((extractor.getLabel(), items, errors));
-        }
-        var found = results.Where(r => !r.Items.isEmpty()).ToList();
-        foreach (var r in found.Count > 0 ? found : results)
+        // Like PP's import: PDFBox 3 first, PDFBox 1.8 when no reader finds anything.
+        var result = file.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)
+            ? PdfBelege.Import.PdfImport.Read(file)
+            : PdfBelege.Import.PdfImport.ReadText(Path.GetFileName(file), File.ReadAllText(file));
+        Console.WriteLine("== " + result.Name + (result.Version == PdfBoxVersion.V1_8 ? " (Text von PDFBox 1.8)" : ""));
+        var reader = result.Reader;
+        foreach (var r in reader != null ? new[] { reader } : result.Results.ToArray())
         {
             Console.WriteLine("   " + r.Label + ":");
             foreach (var item in r.Items) Console.WriteLine("     " + Describe(item));
             foreach (var e in r.Errors) Console.WriteLine("     ! " + e.Message.Split('\n')[0]);
         }
-        if (found.Count == 0) Console.WriteLine("   kein Reader erkennt das Dokument");
-        return found.Count > 0;
+        if (reader == null) Console.WriteLine("   kein Reader erkennt das Dokument");
+        return reader != null;
     }
 
     static string Describe(Extractor.Item item)

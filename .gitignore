@@ -1,2 +1,5 @@
 bin/
 obj/
+
+# Local measurements on real documents: never commit.
+belege-lokal/

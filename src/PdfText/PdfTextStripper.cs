@@ -15,6 +15,17 @@ using UglyToad.PdfPig.Tokens;
 
 namespace PdfBelege.PdfText
 {
+    /// <summary>
+    /// The PDFBox whose text is reproduced. Portfolio Performance reads with PDFBox 3 and, when none of
+    /// its readers finds anything in that text, once more with PDFBox 1.8, against whose text most of
+    /// its readers were written.
+    /// </summary>
+    public enum PdfBoxVersion
+    {
+        V3,
+        V1_8,
+    }
+
     public static class PdfTextStripper
     {
         /// <summary>PDFBox: spacingTolerance.</summary>
@@ -39,50 +50,55 @@ namespace PdfBelege.PdfText
             }
         }
 
-        public static string GetText(string path, int maxPages = int.MaxValue)
+        public static string GetText(string path, int maxPages = int.MaxValue, PdfBoxVersion version = PdfBoxVersion.V3)
         {
             using var document = PdfDocument.Open(path);
             var sb = new StringBuilder();
             foreach (var page in document.GetPages().Take(maxPages))
-                foreach (var line in Lines(document, page))
+                foreach (var line in Lines(document, page, version))
                     sb.Append(line).Append('\n');
             // PP's PDFInputFile.sanitize: horizontal white space becomes a blank.
             return System.Text.RegularExpressions.Regex.Replace(sb.ToString(), @"[\t  ᠎ -   　]", " ").Replace("\r", "");
         }
 
-        public static IEnumerable<string> Lines(PdfDocument document, Page page)
+        public static IEnumerable<string> Lines(PdfDocument document, Page page, PdfBoxVersion version = PdfBoxVersion.V3)
         {
             var metrics = FontMetrics.Of(document, page);
-            var positions = Positions(page, metrics);
+            var positions = Positions(page, metrics, version);
             if (positions.Count == 0)
                 return Array.Empty<string>();
             positions = MergeSort(positions, Compare);
-            RemoveContainedSpaces(positions);
-            return WritePage(positions);
+            // PDFBox 1.8 has no removeContainedSpaces (PDFBOX-5487 came with PDFBox 3).
+            if (version == PdfBoxVersion.V3)
+                RemoveContainedSpaces(positions);
+            return WritePage(positions, version);
         }
 
-        /// <summary>Glyphs in the order of the content stream, as LegacyPDFStreamEngine reports them.</summary>
         /// <summary>
         /// Every horizontal glyph before duplicates are dropped, in the fields PDFBox's TextPosition has
         /// (page, unicode, xDirAdj, yDirAdj, widthDirAdj, heightDir, widthOfSpace, font size, font), one
         /// tab-separated line each: what is compared glyph by glyph with PDFBox.
         /// </summary>
-        public static IEnumerable<string> Glyphs(string path)
+        public static IEnumerable<string> Glyphs(string path, PdfBoxVersion version = PdfBoxVersion.V3)
         {
             using var document = PdfDocument.Open(path);
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             foreach (var page in document.GetPages())
-                foreach (var p in Positions(page, FontMetrics.Of(document, page), suppressDuplicates: false))
+                foreach (var p in Positions(page, FontMetrics.Of(document, page), version, suppressDuplicates: false))
                     yield return string.Join("\t", page.Number.ToString(inv), p.Unicode.Replace('\t', ' '), p.X.ToString("0.0000", inv),
                         p.Y.ToString("0.0000", inv), p.Width.ToString("0.0000", inv), p.Height.ToString("0.0000", inv),
                         p.WidthOfSpace.ToString("0.0000", inv), p.FontSize.ToString("0.0000", inv), p.FontKey);
         }
 
-        private static List<Position> Positions(Page page, FontMetrics metrics, bool suppressDuplicates = true)
+        /// <summary>Glyphs in the order of the content stream, as the stream engine of PDFBox reports them.</summary>
+        private static List<Position> Positions(Page page, FontMetrics metrics, PdfBoxVersion version, bool suppressDuplicates = true)
         {
             var result = new List<Position>();
             var seen = new Dictionary<string, List<(float X, float Y)>>();
             float pageHeight = (float)page.Height;
+            // PDFBox 1.8: the height of a glyph is the largest glyph height so far in its text-showing operation.
+            int sequence = int.MinValue;
+            float maxHeightUnits = 0;
             foreach (var l in page.Letters)
             {
                 if (string.IsNullOrEmpty(l.Value) || Math.Abs(l.EndBaseLine.Y - l.StartBaseLine.Y) >= 0.01)
@@ -91,13 +107,26 @@ namespace PdfBelege.PdfText
                 float width = (float)l.Width;
                 var font = metrics.Get(l.FontName, l.Value, width, size);
                 float spaceWidth = font.SpaceWidth * size;
+                float height = font.Height * size;
+                if (version == PdfBoxVersion.V1_8)
+                {
+                    // Standard fonts take the height of each glyph from their AFM metrics, the box PdfPig gives the glyph.
+                    float units = font.Afm && size > 0 ? (float)l.GlyphRectangle.Height / size * 1000f : font.Height18 * 1000f;
+                    if (l.TextSequence != sequence)
+                    {
+                        sequence = l.TextSequence;
+                        maxHeightUnits = 0;
+                    }
+                    maxHeightUnits = Math.Max(maxHeightUnits, units);
+                    height = maxHeightUnits / 1000f * size;
+                }
                 var p = new Position
                 {
                     Unicode = l.Value,
                     X = (float)l.StartBaseLine.X,
                     Y = pageHeight - (float)l.StartBaseLine.Y,
                     Width = width,
-                    Height = font.Height * size,
+                    Height = height,
                     WidthOfSpace = spaceWidth,
                     FontKey = l.FontName,
                     FontSize = size,
@@ -173,7 +202,7 @@ namespace PdfBelege.PdfText
             => Within(y1, y2, .1f) || y2 <= y1 && y2 >= y1 - height1 || y1 <= y2 && y1 >= y2 - height2;
 
         /// <summary>PDFBox: writePage for one article, without paragraph markers (they write nothing by default).</summary>
-        private static List<string> WritePage(List<Position> positions)
+        private static List<string> WritePage(List<Position> positions, PdfBoxVersion version)
         {
             var lines = new List<string>();
             var line = new StringBuilder();
@@ -203,6 +232,8 @@ namespace PdfBelege.PdfText
                     {
                         lines.Add(line.ToString());
                         line.Clear();
+                        if (version == PdfBoxVersion.V1_8)
+                            endOfLastTextX = Reset;
                         expectedStartOfNextWordX = Reset;
                         maxYForLine = Reset;
                         maxHeightForLine = -1;
@@ -210,7 +241,8 @@ namespace PdfBelege.PdfText
                     if (expectedStartOfNextWordX != Reset && expectedStartOfNextWordX < positionX
                         && (line.Length == 0 || line[line.Length - 1] != ' ') && !lastPosition.Unicode.EndsWith(" "))
                         line.Append(' ');
-                    if (Math.Abs(position.X - lastPosition.X) > wordSpacing + deltaSpace)
+                    // PDFBox 3 starts a fresh line height after a jump wider than a blank; PDFBox 1.8 does not.
+                    if (version == PdfBoxVersion.V3 && Math.Abs(position.X - lastPosition.X) > wordSpacing + deltaSpace)
                     {
                         maxYForLine = Reset;
                         maxHeightForLine = -1;
@@ -241,7 +273,10 @@ namespace PdfBelege.PdfText
         /// </summary>
         private sealed class FontMetrics
         {
-            public sealed record Font(float Height, float SpaceWidth, int FirstChar, float[] Widths);
+            /// <param name="Height">Height per point as PDFBox 3 computes it.</param>
+            /// <param name="Height18">Height per point as PDFBox 1.8 computes it for fonts without AFM metrics.</param>
+            /// <param name="Afm">A standard font: PDFBox 1.8 takes the height of each glyph from its AFM metrics.</param>
+            public sealed record Font(float Height, float SpaceWidth, int FirstChar, float[] Widths, float Height18 = 0, bool Afm = false);
 
             private readonly Dictionary<string, List<Font>> fonts = new();
 
@@ -257,7 +292,7 @@ namespace PdfBelege.PdfText
                 ["Symbol"] = (651.5f, 673, 250), ["ZapfDingbats"] = (481.5f, 0, 278),
             };
 
-            private static readonly Font Fallback = new(0.578f, 0.278f, 0, null);
+            private static readonly Font Fallback = new(0.578f, 0.278f, 0, null, 0.578f, false);
 
             public static FontMetrics Of(PdfDocument document, Page page)
             {
@@ -406,7 +441,34 @@ namespace PdfBelege.PdfText
                 if (space <= 0)
                     space = average * 0.8f;
                 float spacePerPoint = space > 0 ? space / 1000f : 1f;
-                return new Font(glyphHeight / 1000f, spacePerPoint, first, widths);
+
+                // PDFBox 1.8: a standard font takes the height of each glyph from its AFM metrics. Otherwise a
+                // CID font takes the mean of x-height and cap height, or either, or the ascent; a simple font half
+                // its box, or the cap height, or the ascent, or the x-height above the descent.
+                float height18 = 0;
+                if (descriptor != null)
+                {
+                    float D(string key) => Number(document, descriptor.Data.GetValueOrDefault(key));
+                    float xHeight = D("XHeight"), cap = D("CapHeight"), ascent18 = D("Ascent"), descent18 = D("Descent");
+                    if (type0)
+                    {
+                        height18 = xHeight != 0 && cap != 0 ? (xHeight + cap) / 2 : xHeight != 0 ? xHeight : cap;
+                        if (height18 == 0) height18 = ascent18;
+                    }
+                    else
+                    {
+                        if (Resolve(document, descriptor.Data.GetValueOrDefault("FontBBox")) is ArrayToken box && box.Data.Count == 4)
+                            height18 = Math.Abs(Number(document, box.Data[3]) - Number(document, box.Data[1])) / 2;
+                        if (height18 == 0) height18 = cap;
+                        if (height18 == 0) height18 = ascent18;
+                        if (height18 == 0 && xHeight > 0) height18 = xHeight - descent18;
+                    }
+                }
+                else if (!standard)
+                {
+                    height18 = Fallback.Height18 * 1000;
+                }
+                return new Font(glyphHeight / 1000f, spacePerPoint, first, widths, height18 / 1000f, standard && !type0);
             }
 
             /// <summary>PDFBox CMap.getSpaceMapping: the code a ToUnicode map maps to a blank, or -1.</summary>
