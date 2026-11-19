@@ -160,7 +160,12 @@ namespace name.abuchen.portfolio.model
         public void addSecurity(Security s) => securities.add(s);
     }
 
-    public class Account { }
+    public class Account
+    {
+        private string currencyCode = CurrencyUnit.EUR;
+        public string getCurrencyCode() => currencyCode;
+        public void setCurrencyCode(string code) => currencyCode = code;
+    }
 
     public class Portfolio { }
 
@@ -280,11 +285,13 @@ namespace name.abuchen.portfolio.model
         public Type getType() => type;
         public void setType(Type t) => type = t;
 
-        public override Money getGrossValue()
+        public long getGrossValueAmount()
         {
             long taxAndFees = getUnits().filter(u => u.getType() == Unit.Type.TAX || u.getType() == Unit.Type.FEE).Sum(u => u.getAmount().getAmount());
-            return Money.of(getCurrencyCode(), getAmount() + (type.isCredit() ? taxAndFees : -taxAndFees));
+            return getAmount() + (type.isCredit() ? taxAndFees : -taxAndFees);
         }
+
+        public override Money getGrossValue() => Money.of(getCurrencyCode(), getGrossValueAmount());
     }
 
     public class PortfolioTransaction : Transaction
@@ -333,6 +340,9 @@ namespace name.abuchen.portfolio.model
 
         public PortfolioTransaction getPortfolioTransaction() => portfolioTransaction;
         public AccountTransaction getAccountTransaction() => accountTransaction;
+        // Importing into a client is not part of the port: an entry has no portfolio and no account yet.
+        public Portfolio getPortfolio() => null;
+        public Account getAccount() => null;
         public void setDate(LocalDateTime d) { portfolioTransaction.setDateTime(d); accountTransaction.setDateTime(d); }
         public void setType(PortfolioTransaction.Type t) { portfolioTransaction.setType(t); accountTransaction.setType(Enum.Parse<AccountTransaction.Type>(t.ToString())); }
         public void setSecurity(Security s) { portfolioTransaction.setSecurity(s); accountTransaction.setSecurity(s); }
@@ -431,6 +441,12 @@ namespace name.abuchen.portfolio.util
         public static readonly Locale BELGIAN = Locale.forLanguageTag("nl");
     }
 
+    /// <summary>new Pair&lt;&gt;(a, b) where Java infers the type arguments from the target.</summary>
+    public static class Pair
+    {
+        public static Pair<K, V> of<K, V>(K left, V right) => new(left, right);
+    }
+
     public sealed class Pair<K, V>
     {
         private readonly K left;
@@ -440,6 +456,9 @@ namespace name.abuchen.portfolio.util
         public V getValue() => right;
         public K getLeft() => left;
         public V getRight() => right;
+        public override bool Equals(object o) => o is Pair<K, V> other && Equals(left, other.left) && Equals(right, other.right);
+        public override int GetHashCode() => System.HashCode.Combine(left, right);
+        public override string ToString() => "(" + left + ", " + right + ")";
     }
 }
 

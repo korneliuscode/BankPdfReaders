@@ -125,7 +125,7 @@ namespace name.abuchen.portfolio.datatransfer.pdf
                     foreach (Block block in contextRanges) {
                         block.parse(filename, context, items, lines);
                     }
-                    context.putType(new RangeAttributes(items.stream().map((i) => (((RangeItem) i)).properties).toList()));
+                    context.putType(new RangeAttributes(items.stream().map((i) => (((RangeItem) (object) i)).properties).toList()));
                 }
             }
         }

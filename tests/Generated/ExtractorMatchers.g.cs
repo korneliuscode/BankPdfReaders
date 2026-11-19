@@ -130,7 +130,7 @@ namespace name.abuchen.portfolio.datatransfer
             {
                 if (!base.matchesSafely(item, mismatchDescription))
                     return false;
-                var entry = ((BuySellEntry) item.getSubject());
+                var entry = ((BuySellEntry) (object) item.getSubject());
                 var portfolio = entry.getPortfolioTransaction();
                 var account = entry.getAccountTransaction();
                 return checkConsistency(//$NON-NLS-1$
@@ -157,7 +157,7 @@ namespace name.abuchen.portfolio.datatransfer
             {
                 if (!base.matchesSafely(item, description))
                     return false;
-                var entry = ((AccountTransferEntry) item.getSubject());
+                var entry = ((AccountTransferEntry) (object) item.getSubject());
                 var source = entry.getSourceTransaction();
                 var target = entry.getTargetTransaction();
                 if (//$NON-NLS-1$
@@ -189,7 +189,7 @@ namespace name.abuchen.portfolio.datatransfer
             {
                 if (!base.matchesSafely(item, description))
                     return false;
-                var entry = ((PortfolioTransferEntry) item.getSubject());
+                var entry = ((PortfolioTransferEntry) (object) item.getSubject());
                 var source = entry.getSourceTransaction();
                 var target = entry.getTargetTransaction();
                 return checkConsistency(//$NON-NLS-1$
@@ -292,7 +292,7 @@ namespace name.abuchen.portfolio.datatransfer
                     mismatchDescription.appendText("\n* item is not skipped");
                     return false;
                 }
-                var skipped = ((SkippedItem) item);
+                var skipped = ((SkippedItem) (object) item);
                 if (!JObjects.equals(skipReason, skipped.getSkipReason())) {
                     mismatchDescription.appendText(MessageFormat.format("\n* skip reason is ''{0}''", skipped.getSkipReason()));
                     return false;
@@ -441,7 +441,7 @@ namespace name.abuchen.portfolio.datatransfer
             var expected = dateString == null ? null : dateString.contains("T") ? LocalDateTime.parse(dateString) : LocalDate.parse(dateString).atStartOfDay();
             return new PropertyMatcher<Transaction, object>(//$NON-NLS-1$
             "exDate", //
-            expected, (t) => (((AccountTransaction) t)).getExDate());
+            expected, (t) => (((AccountTransaction) (object) t)).getExDate());
         }
         public static Matcher<Transaction> hasShares(double value)
         {

@@ -328,5 +328,11 @@ namespace JavaShim
         }
     }
 
-    public static class ChronoUnitShim { }
+    /// <summary>java.time.temporal.ChronoUnit, as far as the readers use it: whole days between two dates.</summary>
+    public sealed class ChronoUnit
+    {
+        public static readonly ChronoUnit DAYS = new();
+        public long between(LocalDateTime start, LocalDateTime end) => (long)Math.Truncate((end.Value - start.Value).TotalDays);
+        public long between(LocalDate start, LocalDate end) => (long)(end.Value - start.Value).TotalDays;
+    }
 }

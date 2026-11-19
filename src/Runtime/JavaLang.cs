@@ -117,6 +117,7 @@ namespace JavaShim
         public static int length(this string s) => s.Length;
         public static bool isEmpty(this string s) => s.Length == 0;
         public static bool isBlank(this string s) => string.IsNullOrWhiteSpace(s);
+        public static bool contentEquals(this string s, string other) => string.Equals(s, other, StringComparison.Ordinal);
         public static char charAt(this string s, int i) => s[i];
         public static bool equalsIgnoreCase(this string s, string other) => other != null && string.Equals(s, other, StringComparison.OrdinalIgnoreCase);
         public static int compareTo(this string s, string other) => string.CompareOrdinal(s, other);
@@ -242,6 +243,13 @@ namespace JavaShim
         public static int compare(int a, int b) => a.CompareTo(b);
         public const int MAX_VALUE = int.MaxValue;
         public const int MIN_VALUE = int.MinValue;
+    }
+
+    /// <summary>The constants of java.lang.Long.</summary>
+    public static class Long
+    {
+        public const long MAX_VALUE = long.MaxValue;
+        public const long MIN_VALUE = long.MinValue;
     }
 
     public static class JLong

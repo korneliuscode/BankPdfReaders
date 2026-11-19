@@ -138,7 +138,7 @@ namespace name.abuchen.portfolio.datatransfer
         }
         public static long convertToNumberLong(string value, Values<long> valueType, Locale locale)
         {
-            var newNumberFormat = ((DecimalFormat) NumberFormat.getInstance(locale));
+            var newNumberFormat = ((DecimalFormat) (object) NumberFormat.getInstance(locale));
             /**
              * @formatter:off
              *
@@ -200,7 +200,7 @@ namespace name.abuchen.portfolio.datatransfer
              * @formatter:on
              */
             value = trim(value).replaceAll("\\s", "");
-            var newNumberFormat = ((DecimalFormat) NumberFormat.getInstance(Locale.forLanguageTag(language + "-" + country)));
+            var newNumberFormat = ((DecimalFormat) (object) NumberFormat.getInstance(Locale.forLanguageTag(language + "-" + country)));
             if ("CH".equals(country)) {
                 /**
                  * The group separator for language format German, region

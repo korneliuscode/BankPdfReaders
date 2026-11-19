@@ -81,7 +81,15 @@ namespace JavaShim
 
     public static class JMatchers
     {
-        public static Matcher<IEnumerable> empty() => JIsEmptyCollection.empty();
+        // The unused parameter makes JIsEmptyCollection.empty() the better match where a test imports both.
+        public static Matcher<IEnumerable> empty(int unused = 0) => JIsEmptyCollection.empty();
+        public static Matcher<T> @is<T>(T value, int unused = 0) => JCoreMatchers.@is(value);
+    }
+
+    public static class IsCloseTo
+    {
+        public static Matcher<double> closeTo(double value, double error) =>
+            new LambdaMatcher<double>(o => o is IConvertible c && Math.Abs(Convert.ToDouble(c) - value) <= error, "a numeric value within " + error + " of " + value);
     }
 
     public static class JMatcherAssert
@@ -111,6 +119,8 @@ namespace JavaShim
         public static void assertFalse(bool c) { if (c) throw new Xunit.Sdk.XunitException("expected false"); }
         public static void assertEquals(object a, object b) { if (!Equals(a, b)) throw new Xunit.Sdk.XunitException("expected " + a + " but was " + b); }
         public static void fail(string m) => throw new Xunit.Sdk.XunitException(m);
+        public static void assertNull(object o) { if (o != null) throw new Xunit.Sdk.XunitException("expected null but was " + o); }
+        public static void assertNotNull(object o) { if (o == null) throw new Xunit.Sdk.XunitException("expected not null"); }
     }
 
     public class AssertionError : Exception

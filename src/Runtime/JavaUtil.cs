@@ -75,6 +75,7 @@ namespace JavaShim
         T get(int index);
         T set(int index, T item);
         void add(int index, T item);
+        bool addAll(int index, Collection<T> other) { var add = other.ToArray(); for (int i = 0; i < add.Length; i++) this.add(index + i, add[i]); return add.Length > 0; }
         T remove(int index);
         int indexOf(object item) { int i = 0; foreach (var x in this) { if (Equals(x, item)) return i; i++; } return -1; }
         List<T> subList(int from, int to) => new ArrayList<T>(this.Skip(from).Take(to - from));
@@ -371,6 +372,7 @@ namespace JavaShim
         public Stream(Sys.IEnumerable<T> source) { this.source = source; }
         public static Stream<T> of(params T[] items) => new Stream<T>(items);
         public Stream<T> filter(Predicate<T> p) => new Stream<T>(source.Where(x => p(x)));
+        public Iterator<T> iterator() => new EnumeratorIterator<T>(source);
         public Stream<R> map<R>(Function<T, R> f) => new Stream<R>(source.Select(x => f(x)));
         public Stream<R> flatMap<R>(Function<T, Stream<R>> f) => new Stream<R>(source.SelectMany(x => f(x)));
         public LongStream mapToLong(Func<T, long> f) => new LongStream(source.Select(f));
@@ -463,6 +465,7 @@ namespace JavaShim
 
     public static class JMap
     {
+        public static void putAll<K, V>(Map<K, V> target, Map<K, V> source) => target.putAll(source);
         public static Map<K, V> of<K, V>() => new LinkedHashMap<K, V>();
         public static Map<K, V> of<K, V>(K k1, V v1) => Map<K, V>.of(k1, v1);
         public static Map<K, V> of<K, V>(K k1, V v1, K k2, V v2) => Map<K, V>.of(k1, v1, k2, v2);

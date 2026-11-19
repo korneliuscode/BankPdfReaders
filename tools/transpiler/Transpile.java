@@ -1,4 +1,5 @@
 import com.github.javaparser.JavaParser;
+import com.github.javaparser.StaticJavaParser;
 import com.github.javaparser.ParserConfiguration;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.ImportDeclaration;
@@ -51,6 +52,9 @@ public class Transpile
     static final List<String> USINGS = new ArrayList<>();
     /** Interfaces with one method that Java code implements with lambdas; they get an adapter class XLambda. */
     static final Set<String> FUNCTIONAL = new HashSet<>();
+    static final Map<String, String> FUNCTIONAL_RETURNS = new HashMap<>();
+    /** Tests (Class.method) that check what PP's online services deliver; they are emitted as skipped. */
+    static final Set<String> ONLINE_TESTS = new HashSet<>();
 
     static final Set<String> CS_KEYWORDS = Set.of("base", "string", "object", "params", "in", "out", "ref", "event",
         "operator", "lock", "is", "as", "internal", "namespace", "checked", "decimal", "delegate", "fixed", "implicit",
@@ -106,6 +110,13 @@ public class Transpile
             }
             else if (line.startsWith("functional "))
                 FUNCTIONAL.add(line.substring(11).trim());
+            else if (line.startsWith("online "))
+                ONLINE_TESTS.add(line.substring(7).trim());
+            else if (line.startsWith("returns "))
+            {
+                String[] p = line.substring(8).trim().split("\\s+", 2);
+                FUNCTIONAL_RETURNS.put(p[0], p[1]);
+            }
             else if (line.startsWith("using "))
                 USINGS.add(line + ";");
             else if (line.startsWith("drop "))
@@ -202,6 +213,31 @@ public class Transpile
                     tp.setTypeBound(new NodeList<>());
                 }
 
+            // The enclosing class reads a component of a nested record directly (pair.tax); C# reads it
+            // through its accessor. Names that are also fields of a class of the file stay as they are.
+            Set<String> components = cu.findAll(RecordDeclaration.class).stream().flatMap(r -> r.getParameters().stream())
+                .map(Parameter::getNameAsString).collect(Collectors.toSet());
+            Set<String> classFields = cu.findAll(ClassOrInterfaceDeclaration.class).stream().flatMap(c -> c.getFields().stream())
+                .flatMap(f -> f.getVariables().stream()).map(VariableDeclarator::getNameAsString).collect(Collectors.toSet());
+            for (FieldAccessExpr fa : cu.findAll(FieldAccessExpr.class))
+            {
+                if (!components.contains(fa.getNameAsString()) || classFields.contains(fa.getNameAsString())) continue;
+                if (fa.getScope() instanceof ThisExpr || fa.findAncestor(RecordDeclaration.class).isPresent()) continue;
+                if (fa.getParentNode().orElse(null) instanceof AssignExpr ae && ae.getTarget() == fa) continue;
+                fa.replace(new MethodCallExpr(fa.getScope().clone(), fa.getNameAsString()));
+            }
+
+            // Java unboxes a Long field where a long is needed; C# reads the value of the long? explicitly.
+            Set<String> boxed = Set.of("Long", "Integer", "Double");
+            Set<String> boxedFields = cu.findAll(FieldDeclaration.class).stream()
+                .filter(f -> f.getElementType() instanceof ClassOrInterfaceType t && boxed.contains(t.getNameAsString()))
+                .flatMap(f -> f.getVariables().stream()).map(VariableDeclarator::getNameAsString).collect(Collectors.toSet());
+            for (FieldAccessExpr fa : cu.findAll(FieldAccessExpr.class))
+            {
+                if (!boxedFields.contains(fa.getNameAsString()) || !needsPrimitive(cu, fa, boxed)) continue;
+                fa.replace(new FieldAccessExpr(fa.clone(), "Value"));
+            }
+
             // A lambda passed where a functional interface is expected becomes new XLambda(lambda).
             for (LambdaExpr le : cu.findAll(LambdaExpr.class))
             {
@@ -211,6 +247,44 @@ public class Transpile
                     ObjectCreationExpr wrap = new ObjectCreationExpr(null, new ClassOrInterfaceType(null, target.get() + "Lambda"), new NodeList<>());
                     le.replace(wrap);
                     wrap.addArgument(le);
+                }
+            }
+
+            // An empty List.of() takes its element type from what the method or the lambda returns.
+            for (MethodCallExpr mc : cu.findAll(MethodCallExpr.class))
+            {
+                if (!mc.getNameAsString().equals("of") || !mc.getArguments().isEmpty() || mc.getTypeArguments().isPresent()
+                    || !(mc.getScope().orElse(null) instanceof NameExpr scope) || !scope.getNameAsString().equals("List")
+                    || !(mc.getParentNode().orElse(null) instanceof ReturnStmt)) continue;
+                Node owner = mc.getParentNode().get().getParentNode().orElse(null);
+                while (owner != null && !(owner instanceof MethodDeclaration) && !(owner instanceof LambdaExpr))
+                    owner = owner.getParentNode().orElse(null);
+                Type returned = null;
+                if (owner instanceof MethodDeclaration md)
+                    returned = md.getType();
+                else if (owner instanceof LambdaExpr le && le.getParentNode().orElse(null) instanceof ObjectCreationExpr wrap
+                    && wrap.getType().getNameAsString().endsWith("Lambda"))
+                {
+                    String iface = wrap.getType().getNameAsString().replaceAll("Lambda$", "");
+                    if (FUNCTIONAL_RETURNS.containsKey(iface))
+                        returned = StaticJavaParser.parseType(FUNCTIONAL_RETURNS.get(iface));
+                }
+                if (returned instanceof ClassOrInterfaceType rt && rt.getTypeArguments().isPresent() && rt.getTypeArguments().get().size() == 1)
+                    mc.setTypeArguments(rt.getTypeArguments().get().get(0).clone());
+            }
+
+            // Java keeps a local variable and a method of the same name apart, C# does not: such a local gets a suffix.
+            for (CallableDeclaration<?> m : cu.findAll(CallableDeclaration.class))
+            {
+                Set<String> called = m.findAll(MethodCallExpr.class).stream().filter(c -> c.getScope().isEmpty())
+                    .map(MethodCallExpr::getNameAsString).collect(Collectors.toSet());
+                for (VariableDeclarator v : m.findAll(VariableDeclarator.class))
+                {
+                    String name = v.getNameAsString();
+                    if (!called.contains(name)) continue;
+                    for (NameExpr use : m.findAll(NameExpr.class))
+                        if (use.getNameAsString().equals(name)) use.setName(name + "_");
+                    v.setName(name + "_");
                 }
             }
 
@@ -257,7 +331,9 @@ public class Transpile
                 Expression replacement;
                 if (id.equals("new"))
                 {
-                    int arity = CTOR_ARITY.getOrDefault(scopeText, 1);
+                    // orElseThrow(X::new) takes a supplier: the constructor without arguments.
+                    boolean supplier = ref.getParentNode().orElse(null) instanceof MethodCallExpr owner && owner.getNameAsString().equals("orElseThrow");
+                    int arity = supplier ? 0 : CTOR_ARITY.getOrDefault(scopeText, 1);
                     replacement = lambda(arity, ps -> new ObjectCreationExpr(null, new ClassOrInterfaceType(null, scopeText), args(ps)));
                 }
                 else if (scope instanceof ClassExpr ce && id.equals("isInstance"))
@@ -293,8 +369,13 @@ public class Transpile
                 if (oc.getType().getTypeArguments().map(NodeList::isEmpty).orElse(false))
                 {
                     Optional<Type> target = declaredType(oc);
+                    if (target.isEmpty())
+                        target = computeIfAbsentValue(oc);
                     if (target.isPresent() && target.get() instanceof ClassOrInterfaceType ct && ct.getTypeArguments().isPresent())
                         oc.getType().setTypeArguments(ct.getTypeArguments().get().stream().map(Type::clone).collect(Collectors.toCollection(NodeList::new)));
+                    else if (oc.getType().getNameAsString().equals("Pair") && oc.getArguments().size() == 2)
+                        // Without a declared type C# infers the type arguments from a generic method.
+                        oc.replace(new MethodCallExpr(new NameExpr("Pair"), "of", oc.getArguments()));
                     else
                     {
                         // var x = new Inner<>(...) inside a generic class: Inner takes the same type parameters.
@@ -411,6 +492,17 @@ public class Transpile
             }
             else if (parent instanceof ObjectCreationExpr oc) { callee = oc.getType().getNameAsString(); args = oc.getArguments(); }
             else if (parent instanceof MethodCallExpr mc && mc.getArguments().contains(le)) { callee = mc.getNameAsString(); args = mc.getArguments(); }
+            else if (parent instanceof ReturnStmt)
+            {
+                // return (x) -> ... in a method that returns a functional interface.
+                Node owner = parent.getParentNode().orElse(null);
+                while (owner != null && !(owner instanceof MethodDeclaration) && !(owner instanceof LambdaExpr))
+                    owner = owner.getParentNode().orElse(null);
+                if (owner instanceof MethodDeclaration md && md.getType() instanceof ClassOrInterfaceType rt
+                    && FUNCTIONAL.contains(rt.getNameAsString()))
+                    return Optional.of(rt.getNameAsString());
+                return Optional.empty();
+            }
             if (callee == null || args == null) return Optional.empty();
             int index = args.indexOf(le);
             int arity = args.size();
@@ -441,6 +533,53 @@ public class Transpile
             for (int i = 0; i < arity; i++) ps.add("p" + i);
             NodeList<Parameter> params = ps.stream().map(p -> new Parameter(new UnknownType(), p)).collect(Collectors.toCollection(NodeList::new));
             return new LambdaExpr(params, new ExpressionStmt(body.apply(ps)), true);
+        }
+
+        /**
+         * True where Java unboxes the expression: the value of a compound assignment, the value assigned to a
+         * primitive variable, or the argument of a method whose parameter is not itself boxed.
+         */
+        static boolean needsPrimitive(CompilationUnit cu, Expression e, Set<String> boxed)
+        {
+            Node parent = e.getParentNode().orElse(null);
+            // Through a minus sign, brackets and the branches of a ?: to where the value goes.
+            while (parent instanceof UnaryExpr || parent instanceof EnclosedExpr
+                || parent instanceof ConditionalExpr ce && ce.getCondition() != e)
+            {
+                e = (Expression) parent;
+                parent = e.getParentNode().orElse(null);
+            }
+            if (parent instanceof AssignExpr ae && ae.getValue() == e)
+            {
+                if (ae.getOperator() != AssignExpr.Operator.ASSIGN) return true;
+                Optional<Type> target = declaredTypeOf(ae.getTarget());
+                return target.isPresent() && target.get().isPrimitiveType();
+            }
+            if (parent instanceof VariableDeclarator vd) return vd.getType().isPrimitiveType();
+            if (parent instanceof MethodCallExpr mc && mc.getArguments().contains(e))
+            {
+                int index = mc.getArguments().indexOf(e);
+                for (MethodDeclaration d : cu.findAll(MethodDeclaration.class))
+                    if (d.getNameAsString().equals(mc.getNameAsString()) && d.getParameters().size() == mc.getArguments().size())
+                        return !(d.getParameter(index).getType() instanceof ClassOrInterfaceType t && boxed.contains(t.getNameAsString()));
+                return true;
+            }
+            return false;
+        }
+
+        /** new X<>() as the value a lambda gives map.computeIfAbsent(key, k -> new X<>()): the value type of the map. */
+        static Optional<Type> computeIfAbsentValue(ObjectCreationExpr oc)
+        {
+            Node body = oc.getParentNode().orElse(null);
+            Node lambda = body instanceof ExpressionStmt ? body.getParentNode().orElse(null) : body;
+            if (!(lambda instanceof LambdaExpr) || !(lambda.getParentNode().orElse(null) instanceof MethodCallExpr mc)
+                || !mc.getNameAsString().equals("computeIfAbsent") || mc.getScope().isEmpty())
+                return Optional.empty();
+            Optional<Type> map = declaredTypeOf(mc.getScope().get());
+            if (map.isPresent() && map.get() instanceof ClassOrInterfaceType mt && mt.getTypeArguments().isPresent()
+                && mt.getTypeArguments().get().size() == 2)
+                return Optional.of(mt.getTypeArguments().get().get(1));
+            return Optional.empty();
         }
 
         static Optional<Type> declaredType(ObjectCreationExpr oc)
@@ -684,8 +823,11 @@ public class Transpile
         public void visit(MethodDeclaration n, Void arg)
         {
             printComment(n.getComment(), arg);
-            if (n.getAnnotations().stream().anyMatch(an -> an.getNameAsString().equals("Test"))) printer.println("[Xunit.Fact]");
             String cls = classes.peek();
+            if (n.getAnnotations().stream().anyMatch(an -> an.getNameAsString().equals("Test")))
+                printer.println(ONLINE_TESTS.contains(cls + "." + n.getNameAsString())
+                    ? "[Xunit.Fact(Skip = \"checks what PP's online coin lookup delivers, which the translation does not have\")]"
+                    : "[Xunit.Fact]");
             boolean inInterface = n.getParentNode().filter(p -> p instanceof ClassOrInterfaceDeclaration c && c.isInterface()).isPresent();
             String name = n.getNameAsString();
             StringBuilder sb = new StringBuilder();
@@ -1064,8 +1206,13 @@ public class Transpile
             if (n.getAnonymousClassBody().isPresent())
             {
                 String key = fileName + ":" + n.getBegin().map(b -> b.line).orElse(0);
-                if (ANONYMOUS.containsKey(key)) printer.print(ANONYMOUS.get(key));
-                else fail("anonymous class " + n.getType() + " at " + key);
+                if (ANONYMOUS.containsKey(key)) { printer.print(ANONYMOUS.get(key)); return; }
+                // An anonymous subclass that only overrides dropped methods (the online lookups) is the class itself.
+                boolean onlyDropped = n.getAnonymousClassBody().get().stream().allMatch(b -> b instanceof MethodDeclaration md
+                    && DROP.stream().anyMatch(d -> d.endsWith("." + md.getNameAsString())));
+                if (!onlyDropped) { fail("anonymous class " + n.getType() + " at " + key); return; }
+                n.setAnonymousClassBody(null);
+                visit(n, arg);
                 return;
             }
             printer.print("new " + typeText(n.getType()));
@@ -1088,6 +1235,26 @@ public class Transpile
         @Override
         public void visit(CastExpr n, Void arg)
         {
+            // A lambda cast to a functional interface becomes new XLambda(lambda), as where it is passed.
+            Expression inner = n.getExpression();
+            while (inner.isEnclosedExpr())
+                inner = inner.asEnclosedExpr().getInner();
+            if (inner.isLambdaExpr())
+            {
+                printer.print("new " + typeText(n.getType()) + "Lambda(");
+                inner.accept(this, arg);
+                printer.print(")");
+                return;
+            }
+            // Java casts a value of a type parameter to a class; C# only through object. A cast to a class
+            // never runs a conversion, so going through object changes nothing else.
+            if (n.getType() instanceof ClassOrInterfaceType ct && !TYPE_MAP.containsKey(ct.getNameAsString()))
+            {
+                printer.print("((" + typeText(n.getType()) + ") (object) ");
+                n.getExpression().accept(this, arg);
+                printer.print(")");
+                return;
+            }
             printer.print("((" + typeText(n.getType()) + ") ");
             n.getExpression().accept(this, arg);
             printer.print(")");

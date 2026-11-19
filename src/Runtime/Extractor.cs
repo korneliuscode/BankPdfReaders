@@ -13,7 +13,18 @@ namespace name.abuchen.portfolio.datatransfer
     /// <summary>Applying items to a client is not part of the port; the type exists for the signatures.</summary>
     public interface ImportAction
     {
-        public sealed class Status { }
+        /// <summary>The outcome of a check of an item, as Portfolio Performance's import checks report it.</summary>
+        public sealed class Status
+        {
+            public enum Code { OK, SKIP, WARNING, ERROR }
+            public static readonly Status OK_STATUS = new(Code.OK, null);
+            private readonly Code code;
+            private readonly string message;
+            public Status(Code code, string message) { this.code = code; this.message = message; }
+            public Code getCode() => code;
+            public string getMessage() => message;
+            public override string ToString() => code + (message == null ? "" : ": " + message);
+        }
         public interface Context { }
     }
 
@@ -416,5 +427,19 @@ namespace name.abuchen.portfolio.datatransfer.pdf
                         JString.valueOf(subSections.size()), string.Join(";\n", errors), lineNo + 1, lineNoEnd + 1));
             }
         }
+    }
+}
+
+namespace name.abuchen.portfolio.datatransfer.pdf
+{
+    public abstract partial class AbstractPDFExtractor
+    {
+        /// <summary>
+        /// The crypto currency of a document. Portfolio Performance first looks the coin up in its online
+        /// services; the port has none, so it takes the branch Portfolio Performance takes when the lookup
+        /// finds nothing: the security by ticker symbol or name, or a new one in the document's currency.
+        /// </summary>
+        protected internal Security getOrCreateCryptoCurrency(JavaShim.Map<string, string> values) =>
+            getOrCreateSecurity(values, () => new Security(null, asCurrencyCode(values.get("currency"))));
     }
 }

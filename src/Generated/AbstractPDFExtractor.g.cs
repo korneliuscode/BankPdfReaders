@@ -97,7 +97,7 @@ namespace name.abuchen.portfolio.datatransfer.pdf
             if (!(inputFile is PDFInputFile))
                 throw new IllegalArgumentException(//$NON-NLS-1$
                 "input file doesn't seem to be a PDF-file but is of type " + inputFile.getClass().getName());
-            var text = (((PDFInputFile) inputFile)).getText();
+            var text = (((PDFInputFile) (object) inputFile)).getText();
             results.addAll(extract(inputFile.getFile().getName(), text, errors));
             this.securityCache = null;
             return results;

@@ -5,13 +5,13 @@ Liest Belege von Banken und Brokern als PDF in .NET: die PDF-Reader von
 Java nach C# übersetzt und mit allen ihren PP-Tests, auf einer Textschicht über
 [PdfPig](https://github.com/UglyToad/PdfPig), die den Text so liefert wie PDFBox in PP.
 
-Enthalten sind heute die Reader für **Consorsbank** und **DAB**.
+Enthalten sind alle 144 Reader, die PP in `PDFImportAssistant` anbietet.
 
 ## Aufbau
 
 | Ordner | Inhalt | Von Hand geändert? |
 |---|---|---|
-| `src/Generated/` | übersetzter Parser-Rahmen (`PDFParser`, `AbstractPDFExtractor`, `ExtractorUtils`, …), die Reader `ConsorsbankPDFExtractor` und `DABPDFExtractor`, Meldungstexte und Währungen | nie, wird neu erzeugt |
+| `src/Generated/` | übersetzter Parser-Rahmen (`PDFParser`, `AbstractPDFExtractor`, `ExtractorUtils`, …), alle Reader von PP, Meldungstexte und Währungen | nie, wird neu erzeugt |
 | `src/Runtime/` | Java-Bibliothek unter Java-Namen (Collections, Regex, BigDecimal, Datum, Zahlenformate) und ein schlankes PP-Modell | ja |
 | `src/PdfText/` | Text aus dem PDF (PdfPig) im Layout von PDFBox 3 oder 1.8 | ja |
 | `src/Import/` | `PdfImport` liest wie PP mit dem Text von PDFBox 3 und, wenn kein Reader etwas findet, mit dem von PDFBox 1.8; `Receipt` ist ein Beleg in neutraler Form; `DocumentSet` liest viele Dokumente auf einmal und ordnet jedes ein | ja |
@@ -28,7 +28,9 @@ Enthalten sind heute die Reader für **Consorsbank** und **DAB**.
 dotnet test tests/PdfBelege.Tests.csproj
 ```
 
-Ergebnis heute: 216 von 216 Tests grün (134 Consorsbank, 82 DAB), dieselbe Zahl wie in PP.
+Ergebnis heute: 3.491 Tests grün, 29 übersprungen. Die übersprungenen sind Krypto-Tests (Bison, BSDEX, Trade Republic
+und andere), die Name und Kursquelle aus PPs Online-Suche nach Coins prüfen; die Übersetzung hat keine Online-Suche,
+der Name des Wertpapiers bleibt so, wie er im Dokument steht. Sie stehen mit `online` in `tools/transpiler/known.txt`.
 
 ## Echte Belege ausprobieren
 
@@ -86,13 +88,14 @@ Nach einem Update von PP (Commit in `tools/transpiler/PP_COMMIT` anpassen):
 export PP_SRC=<checkout>/name.abuchen.portfolio/src/name/abuchen/portfolio
 export PP_TESTS=<checkout>/name.abuchen.portfolio.tests/src/name/abuchen/portfolio
 export JAVAPARSER_JAR=<pfad>/javaparser-core-3.26.4.jar
-tools/transpiler/run.sh
+tools/transpiler/run.sh   # braucht ein JDK ab Version 21; läuft auch in Git Bash unter Windows
 dotnet test tests/PdfBelege.Tests.csproj
 ```
 
 Was der Übersetzer nicht ausdrücken kann, schreibt er als `#error TRANSPILE` in die Ausgabe;
 der Build schlägt dann fehl, statt still falsch zu übersetzen. Sonderfälle (eine anonyme Klasse,
-die Krypto-Suche von PP, Arität von Methodenreferenzen) stehen in `tools/transpiler/known.txt`.
+die Krypto-Suche von PP, Arität von Methodenreferenzen, was Schnittstellen aus anderen Dateien
+zurückgeben) stehen in `tools/transpiler/known.txt`.
 
 ## Lizenz
 
