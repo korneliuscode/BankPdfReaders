@@ -50,25 +50,13 @@ using static name.abuchen.portfolio.datatransfer.Extractor
 functional SplittingStrategy
 # Tests that check the name and quote feed PP's online coin lookup gives a crypto currency; the
 # translation has no online lookup, so they are emitted as skipped.
-online BSDEXPDFExtractorTest.testTransaktionshistorie01
-online BSDEXPDFExtractorTest.testTransaktionshistorie02
-online BSDEXPDFExtractorTest.testTransaktionshistorie03
-online BSDEXPDFExtractorTest.testTransaktionshistorie05
 online BaaderBankPDFExtractorTest.testCryptoKauf01
-online BisonPDFExtractorTest.testInfoReport01
-online BisonPDFExtractorTest.testInfoReport02
-online BisonPDFExtractorTest.testInfoReport03
-online BisonPDFExtractorTest.testInfoReport04
-online BisonPDFExtractorTest.testInfoReport05
-online BisonPDFExtractorTest.testInfoReport06
 online FinTechGroupBankPDFExtractorTest.testCryptoKauf01
 online FinTechGroupBankPDFExtractorTest.testCryptoVerkauf01
 online FinTechGroupBankPDFExtractorTest.testFlatExDegiroSammelabrechnungCrypto01
 online PostfinancePDFExtractorTest.testCryptoKauf01
-online RelaiPDFExtractorTest.testBuy01
 online SutorBankGmbHPDFExtractorTest.testCryptoKauf01
 online SutorBankGmbHPDFExtractorTest.testCryptoVerkauf01
-online SwissquotePDFExtractorTest.testCryptoKauf01
 online TradeRepublicPDFExtractorTest.testCryptoKauf01
 online TradeRepublicPDFExtractorTest.testCryptoKauf02
 online TradeRepublicPDFExtractorTest.testCryptoKauf03

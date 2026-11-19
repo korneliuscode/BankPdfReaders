@@ -5,7 +5,10 @@ Liest Belege von Banken und Brokern als PDF in .NET: die PDF-Reader von
 Java nach C# übersetzt und mit allen ihren PP-Tests, auf einer Textschicht über
 [PdfPig](https://github.com/UglyToad/PdfPig), die den Text so liefert wie PDFBox in PP.
 
-Enthalten sind alle 144 Reader, die PP in `PDFImportAssistant` anbietet.
+Enthalten sind die 68 Reader von PP für Banken und Broker mit deutschsprachigen Wertpapierbelegen, in der
+Reihenfolge, in der PDFImportAssistant sie versucht. Nicht enthalten sind Reader für Belege in anderen Sprachen,
+für reine Tages- und Festgeldkonten und für Krypto-Börsen, deren Belege ohne PPs Online-Suche wenig hergeben.
+Welche übersetzt werden, steht in `tools/transpiler/files.txt`.
 
 ## Aufbau
 
@@ -28,7 +31,7 @@ Enthalten sind alle 144 Reader, die PP in `PDFImportAssistant` anbietet.
 dotnet test tests/PdfBelege.Tests.csproj
 ```
 
-Ergebnis heute: 3.491 Tests grün, 29 übersprungen. Die übersprungenen sind Krypto-Tests (Bison, BSDEX, Trade Republic
+Ergebnis heute: 2.874 Tests grün, 17 übersprungen. Die übersprungenen sind Krypto-Tests (Bison, BSDEX, Trade Republic
 und andere), die Name und Kursquelle aus PPs Online-Suche nach Coins prüfen; die Übersetzung hat keine Online-Suche,
 der Name des Wertpapiers bleibt so, wie er im Dokument steht. Sie stehen mit `online` in `tools/transpiler/known.txt`.
 
