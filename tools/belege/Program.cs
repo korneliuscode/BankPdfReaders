@@ -3,6 +3,8 @@
 //   belege read <file.pdf|file.txt>...     items and errors of every document
 //   belege compare <file.pdf> <debug.txt>  our text against PP's "Debug: Text aus PDF extrahieren"
 //   belege statement <file.pdf|file.txt>    a statement of an account with all bookings and its balance check
+//   belege depot <file.pdf> [1.8]          a depot statement with its positions, number and total checked
+//   belege mask <file.pdf> [1.8]           the text in its shape: general banking words stay, everything else becomes Xxxx and 9
 //   belege glyphs <file.pdf>               every glyph with the fields of PDFBox's TextPosition
 using System;
 using System.IO;
@@ -33,6 +35,12 @@ static class Program
                 return Compare(args[1], args[2]);
             case "statement":
                 return Statement(args[1]);
+            case "depot":
+                return Depot(args[1], args.Length > 2 && args[2] == "1.8" ? PdfBoxVersion.V1_8 : PdfBoxVersion.V3);
+            case "mask":
+                foreach (var line in PdfTextStripper.GetText(args[1], int.MaxValue, args.Length > 2 && args[2] == "1.8" ? PdfBoxVersion.V1_8 : PdfBoxVersion.V3).Split('\n'))
+                    Console.WriteLine(Mask.Line(line));
+                return 0;
             case "glyphs":
                 foreach (var g in PdfTextStripper.Glyphs(args[1], args.Length > 2 && args[2] == "1.8" ? PdfBoxVersion.V1_8 : PdfBoxVersion.V3)) Console.WriteLine(g);
                 return 0;
@@ -76,6 +84,22 @@ static class Program
         var check = PdfBelege.Checks.Calculator.StatementBalance(statement);
         Console.WriteLine($"   {(check.Passed ? "OK" : "FEHLER")}: {check.Name}" + (check.Passed ? "" : $" (Differenz {check.Difference:N2})"));
         return check.Passed ? 0 : 1;
+    }
+
+    /// <summary>A depot statement with its positions and the checks of number, total and each position.</summary>
+    static int Depot(string file, PdfBoxVersion version)
+    {
+        var text = file.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? PdfTextStripper.GetText(file, int.MaxValue, version) : File.ReadAllText(file);
+        var statement = PdfBelege.Extensions.ConsorsbankDepotStatement.Read(text);
+        Console.WriteLine("== " + Path.GetFileName(file));
+        if (statement == null) { Console.WriteLine("   kein Depotauszug"); return 1; }
+        Console.WriteLine($"   Depot {statement.DepotNumber} per {statement.Date:dd.MM.yyyy}, {statement.Positions.Count} Positionen");
+        foreach (var p in statement.Positions)
+            Console.WriteLine($"     {(p.Nominal ? "NOM" : "ST")} {p.Quantity,14:N4} {p.Wkn} {p.Price,12:N4} {p.PriceCurrency} {p.Value,14:N2} {p.Name}");
+        var checks = PdfBelege.Checks.Calculator.DepotStatement(statement);
+        foreach (var c in checks)
+            Console.WriteLine($"   {(c.Passed ? "OK" : "FEHLER")}: {c.Name}" + (c.Passed ? "" : $" (erwartet {c.Expected:N2}, gefunden {c.Actual:N2})"));
+        return checks.All(c => c.Passed) ? 0 : 1;
     }
 
     static string Describe(Extractor.Item item)

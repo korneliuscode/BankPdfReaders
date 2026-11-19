@@ -15,7 +15,7 @@ Enthalten sind heute die Reader für **Consorsbank** und **DAB**.
 | `src/Runtime/` | Java-Bibliothek unter Java-Namen (Collections, Regex, BigDecimal, Datum, Zahlenformate) und ein schlankes PP-Modell | ja |
 | `src/PdfText/` | Text aus dem PDF (PdfPig) im Layout von PDFBox 3 oder 1.8 | ja |
 | `src/Import/` | `PdfImport`: liest wie PP mit dem Text von PDFBox 3 und, wenn kein Reader etwas findet, mit dem von PDFBox 1.8 | ja |
-| `src/Extensions/` | eigene Reader, wo PP nicht alles liest: der Kontoauszug von Consorsbank und DAB mit allen Buchungen und Salden | ja |
+| `src/Extensions/` | eigene Reader, wo PP nicht alles liest: Kontoauszug von Consorsbank und DAB mit allen Buchungen und Salden, Depotauszug von Consorsbank mit allen Positionen | ja |
 | `src/Checks/` | Rechner, der die gelesenen Zahlen gegeneinander prüft, ohne selbst Dokumente zu lesen | ja |
 | `tests/Generated/` | übersetzte PP-Tests und Prüf-Matcher | nie, wird neu erzeugt |
 | `tests/TestData/` | Testtexte von PP | nie, wird kopiert |
@@ -44,9 +44,11 @@ Stück, Wertpapier, Steuern und Gebühren. Weitere Befehle:
 | `text <datei.pdf>` | den Text, wie die Reader ihn sehen |
 | `compare <datei.pdf> <debug.txt>` | jede Zeile des Texts, den PP unter **Datei › Importieren › Debug: Text aus PDF extrahieren** speichert: gleich, nur Leerzeichen anders, anders aufgeteilt oder anders |
 | `statement <datei.pdf>` | einen Kontoauszug mit allen Buchungen und der Prüfung Saldo alt + Buchungen = Saldo neu |
+| `depot <datei.pdf>` | einen Depotauszug mit allen Positionen und den Prüfungen Anzahl, Summe und Stück × Kurs |
+| `mask <datei.pdf>` | den Text in seiner Form: allgemeine Bankwörter bleiben, alles andere wird zu Xxxx und 9, Ziffern zu 9; so lässt sich der Aufbau eines Belegs zeigen, ohne Inhalte preiszugeben |
 | `glyphs <datei.pdf>` | jede Glyphe mit den Feldern von PDFBox' `TextPosition`, zum Vergleich Glyphe für Glyphe mit PDFBox |
 
-`text` und `glyphs` nehmen `1.8` als zweites Argument für den Text von PDFBox 1.8.
+`text`, `depot`, `mask` und `glyphs` nehmen `1.8` als zweites Argument für den Text von PDFBox 1.8.
 
 Belege enthalten persönliche Daten: Sie gehören nie in dieses Repository, auch nicht ihre Texte.
 Lokale Messungen gehören nach `belege-lokal/`, das Git ignoriert. Mit `BANKPDF_BELEGE` (Ordner,
@@ -58,7 +60,8 @@ geben dabei nur Anzahlen aus.
 Der übersetzte Code von PP wird nie von Hand geändert, damit ein Update von PP ihn einfach neu
 erzeugen kann. Was PP nicht liest, steht in eigenen Readern unter `src/Extensions/`, die nicht
 vom übersetzten Code abhängen. Heute: der Kontoauszug von Consorsbank und DAB mit jeder Buchung,
-auch den Wertpapierbuchungen, die PP den Abrechnungen überlässt.
+auch den Wertpapierbuchungen, die PP den Abrechnungen überlässt, und der Depotauszug von
+Consorsbank, den PP gar nicht liest.
 
 ## Neu übersetzen
 
