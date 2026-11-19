@@ -1,0 +1,156 @@
+// A receipt in neutral form, as an application books it: what happened, when, with which security,
+// and the money it moved on the account. It is built from the items of Portfolio Performance's readers,
+// so that nothing outside this package depends on PP's model.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using name.abuchen.portfolio.datatransfer;
+using name.abuchen.portfolio.model;
+
+namespace PdfBelege.Import
+{
+    /// <summary>What a receipt does to the depot and to the account.</summary>
+    public enum ReceiptKind
+    {
+        Buy,
+        Sell,
+        Dividend,
+        Interest,
+        Tax,
+        TaxRefund,
+        Fee,
+        FeeRefund,
+        Deposit,
+        Removal,
+        DeliveryInbound,
+        DeliveryOutbound,
+        Other,
+    }
+
+    /// <summary>
+    /// One booking a receipt carries. <see cref="Amount"/> is the money on the account with its sign:
+    /// positive is a credit. <see cref="GrossValue"/> is the value before fees and taxes (the market value of
+    /// a trade, the gross of an income), <see cref="Forex"/> the gross in the currency of the security with its
+    /// exchange rate, when the receipt is in another currency.
+    /// </summary>
+    public sealed record Receipt(
+        ReceiptKind Kind,
+        DateTime Date,
+        decimal Amount,
+        string Currency,
+        decimal Shares,
+        string Wkn,
+        string Isin,
+        string Name,
+        decimal Fees,
+        decimal Taxes,
+        decimal GrossValue,
+        decimal? ForexGross,
+        string ForexCurrency,
+        decimal? ExchangeRate,
+        string Note);
+
+    public static class Receipts
+    {
+        const decimal AmountFactor = 100m;
+        const decimal ShareFactor = 100_000_000m;
+
+        /// <summary>The bookings of a document that a reader took; the securities it only names are left out.</summary>
+        public static IReadOnlyList<Receipt> From(DocumentResult document)
+        {
+            var reader = document.Reader;
+            if (reader == null)
+                return Array.Empty<Receipt>();
+            var list = new List<Receipt>();
+            foreach (var item in reader.Items)
+            {
+                if (item.isFailure() || item is Extractor.SkippedItem)
+                    continue;
+                switch (item.getSubject())
+                {
+                    case BuySellEntry entry:
+                        list.Add(FromTrade(entry));
+                        break;
+                    case AccountTransaction at:
+                        list.Add(FromAccount(at));
+                        break;
+                    case PortfolioTransaction pt:
+                        list.Add(FromPortfolio(pt));
+                        break;
+                }
+            }
+            return list;
+        }
+
+        static Receipt FromTrade(BuySellEntry entry)
+        {
+            var pt = entry.getPortfolioTransaction();
+            bool buy = pt.getType().isPurchase();
+            decimal amount = Amount(pt.getAmount());
+            return Build(pt, buy ? ReceiptKind.Buy : ReceiptKind.Sell, buy ? -amount : amount, pt.getGrossValue().getAmount());
+        }
+
+        static Receipt FromAccount(AccountTransaction at)
+        {
+            var kind = at.getType() switch
+            {
+                AccountTransaction.Type.DIVIDENDS => ReceiptKind.Dividend,
+                AccountTransaction.Type.INTEREST => ReceiptKind.Interest,
+                AccountTransaction.Type.INTEREST_CHARGE => ReceiptKind.Interest,
+                AccountTransaction.Type.TAXES => ReceiptKind.Tax,
+                AccountTransaction.Type.TAX_REFUND => ReceiptKind.TaxRefund,
+                AccountTransaction.Type.FEES => ReceiptKind.Fee,
+                AccountTransaction.Type.FEES_REFUND => ReceiptKind.FeeRefund,
+                AccountTransaction.Type.DEPOSIT => ReceiptKind.Deposit,
+                AccountTransaction.Type.REMOVAL => ReceiptKind.Removal,
+                _ => ReceiptKind.Other,
+            };
+            decimal amount = Amount(at.getAmount());
+            return Build(at, kind, at.getType().isCredit() ? amount : -amount, at.getGrossValue().getAmount());
+        }
+
+        static Receipt FromPortfolio(PortfolioTransaction pt)
+        {
+            var kind = pt.getType() == PortfolioTransaction.Type.DELIVERY_INBOUND || pt.getType() == PortfolioTransaction.Type.TRANSFER_IN
+                ? ReceiptKind.DeliveryInbound : ReceiptKind.DeliveryOutbound;
+            // A delivery moves no money; its amount is the value of the shares.
+            return Build(pt, kind, 0m, pt.getGrossValue().getAmount());
+        }
+
+        static Receipt Build(Transaction t, ReceiptKind kind, decimal signedAmount, long gross)
+        {
+            var security = t.getSecurity();
+            var forexUnit = t.getUnit(Transaction.Unit.Type.GROSS_VALUE);
+            decimal? forexGross = null, rate = null;
+            string forexCurrency = null;
+            if (forexUnit.isPresent())
+            {
+                var u = forexUnit.get();
+                if (u.getForex() != null)
+                {
+                    forexGross = Amount(u.getForex().getAmount());
+                    forexCurrency = u.getForex().getCurrencyCode();
+                }
+                rate = u.getExchangeRate()?.Value;
+            }
+            return new Receipt(
+                kind,
+                t.getDateTime().Value.Date,
+                signedAmount,
+                t.getCurrencyCode(),
+                t.getShares() / ShareFactor,
+                security?.getWkn(),
+                security?.getIsin(),
+                security?.getName(),
+                Amount(t.getUnitSum(Transaction.Unit.Type.FEE).getAmount()),
+                Amount(t.getUnitSum(Transaction.Unit.Type.TAX).getAmount()),
+                Amount(gross),
+                forexGross,
+                forexCurrency,
+                rate,
+                t.getNote());
+        }
+
+        static decimal Amount(long value) => value / AmountFactor;
+    }
+}

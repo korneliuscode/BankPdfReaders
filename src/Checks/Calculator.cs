@@ -3,7 +3,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using PdfBelege.Extensions;
+using PdfBelege.Import;
 
 namespace PdfBelege.Checks
 {
@@ -17,6 +20,45 @@ namespace PdfBelege.Checks
     {
         /// <summary>Tolerance of one cent for amounts a bank rounds per booking.</summary>
         public const decimal Cent = 0.01m;
+
+        static readonly Regex GermanNumber = new(@"(?<![\d,.])\d{1,3}(?:\.\d{3})+(?:,\d+)?(?![\d,])|(?<![\d,.])\d+(?:,\d+)?(?![\d,])");
+
+        /// <summary>Every number the text prints in German notation (1.234,56; 4,09855; 10).</summary>
+        public static HashSet<decimal> NumbersIn(string text)
+        {
+            var set = new HashSet<decimal>();
+            foreach (Match m in GermanNumber.Matches(text))
+                if (decimal.TryParse(m.Value, NumberStyles.Number, CultureInfo.GetCultureInfo("de-DE"), out var v))
+                    set.Add(v);
+            return set;
+        }
+
+        /// <summary>
+        /// A receipt of PP against the text of its document. PP derives the gross (market value of a trade,
+        /// gross of an income) from the final amount, fees and taxes; that derived gross has to stand in the
+        /// document, else a fee or a tax was taken for something it is not. Final amount and shares have to
+        /// stand in it as well, and a gross in another currency times its rate has to give the gross.
+        /// </summary>
+        public static Check[] Receipt(Receipt receipt, HashSet<decimal> numbers)
+        {
+            var checks = new List<Check>();
+            decimal amount = Math.Abs(receipt.Amount);
+            if (amount != 0)
+                checks.Add(new Check("Endbetrag steht im Beleg", numbers.Contains(amount), amount, numbers.Contains(amount) ? amount : 0));
+            bool hasCosts = receipt.Fees != 0 || receipt.Taxes != 0;
+            if (receipt.GrossValue != 0 && hasCosts)
+                checks.Add(new Check("Kurswert bzw. Brutto (Endbetrag ∓ Kosten ∓ Steuern) steht im Beleg", numbers.Contains(Math.Abs(receipt.GrossValue)), Math.Abs(receipt.GrossValue), numbers.Contains(Math.Abs(receipt.GrossValue)) ? Math.Abs(receipt.GrossValue) : 0));
+            if (receipt.Shares != 0)
+                checks.Add(new Check("Stück stehen im Beleg", numbers.Contains(receipt.Shares), receipt.Shares, numbers.Contains(receipt.Shares) ? receipt.Shares : 0));
+            if (receipt.ForexGross is decimal fx && receipt.ExchangeRate is decimal rate && rate != 0)
+            {
+                // PP keeps the rate as account currency per security currency; a bank may print either way round.
+                decimal viaRate = fx * rate, viaInverse = fx / rate, gross = Math.Abs(receipt.GrossValue);
+                bool ok = Math.Abs(viaRate - gross) <= Cent * 2 || Math.Abs(viaInverse - gross) <= Cent * 2;
+                checks.Add(new Check("Brutto in Fremdwährung × Devisenkurs = Brutto", ok, gross, Math.Abs(viaRate - gross) < Math.Abs(viaInverse - gross) ? viaRate : viaInverse));
+            }
+            return checks.ToArray();
+        }
 
         /// <summary>
         /// The positions of a depot statement against what it prints: their number, the sum of their values,

@@ -1,0 +1,84 @@
+// Reads many documents at once, as an import takes them: each is a statement of an account, a depot
+// statement, a receipt that a reader of PP takes, or none of these. Each is checked on its own by the
+// calculator, and then all of them against each other.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using PdfBelege.Checks;
+using PdfBelege.Extensions;
+using PdfBelege.PdfText;
+
+namespace PdfBelege.Import
+{
+    public enum DocumentKind
+    {
+        /// <summary>A statement of an account, read with all bookings.</summary>
+        AccountStatement,
+        /// <summary>A depot statement, read with all positions.</summary>
+        DepotStatement,
+        /// <summary>A receipt that a reader of PP took: settlement, credit note, tax notice, closing.</summary>
+        Receipt,
+        /// <summary>No reader knows the document: information, conditions, a document of another kind or bank.</summary>
+        Unknown,
+    }
+
+    /// <summary>A document, what it is, what was read from it and the checks of the calculator.</summary>
+    public sealed record ReadDocument(
+        string Path,
+        DocumentKind Kind,
+        IReadOnlyList<Receipt> Receipts,
+        AccountStatement Statement,
+        DepotStatement Depot,
+        IReadOnlyList<Check> Checks,
+        string Reader)
+    {
+        public bool Passed => Checks.All(c => c.Passed);
+    }
+
+    public sealed record DocumentSetResult(IReadOnlyList<ReadDocument> Documents, ReconciliationResult Reconciliation);
+
+    public static class DocumentSet
+    {
+        public static DocumentSetResult Read(IEnumerable<string> pdfPaths)
+        {
+            var documents = pdfPaths.Select(ReadOne).ToList();
+            var reconciliation = Reconciliation.Run(
+                documents.Where(d => d.Statement != null).Select(d => d.Statement),
+                documents.SelectMany(d => d.Receipts),
+                documents.Where(d => d.Depot != null).Select(d => d.Depot));
+            return new DocumentSetResult(documents, reconciliation);
+        }
+
+        public static ReadDocument ReadOne(string path)
+        {
+            // Statements are read completely from the text of PDFBox 1.8, in which a booking keeps its kind in its line.
+            string legacyText = PdfTextStripper.GetText(path, int.MaxValue, PdfBoxVersion.V1_8);
+            var statement = ConsorsbankStatement.Read(legacyText);
+            if (statement != null)
+                return new ReadDocument(path, DocumentKind.AccountStatement, Array.Empty<Receipt>(), statement, null,
+                    new[] { Calculator.StatementBalance(statement) }, "Kontoauszug");
+
+            string text = PdfTextStripper.GetText(path, int.MaxValue, PdfBoxVersion.V3);
+            var depot = ConsorsbankDepotStatement.Read(text);
+            if (depot != null)
+                return new ReadDocument(path, DocumentKind.DepotStatement, Array.Empty<Receipt>(), null, depot,
+                    Calculator.DepotStatement(depot), "Depotauszug");
+
+            var result = PdfImport.ReadText(Path.GetFileName(path), text, PdfBoxVersion.V3);
+            string readText = text;
+            if (result.Reader == null)
+            {
+                result = PdfImport.ReadText(Path.GetFileName(path), legacyText, PdfBoxVersion.V1_8);
+                readText = legacyText;
+            }
+            if (result.Reader == null)
+                return new ReadDocument(path, DocumentKind.Unknown, Array.Empty<Receipt>(), null, null, Array.Empty<Check>(), null);
+
+            var receipts = Receipts.From(result);
+            var numbers = Calculator.NumbersIn(readText);
+            var checks = receipts.SelectMany(r => Calculator.Receipt(r, numbers)).ToList();
+            return new ReadDocument(path, DocumentKind.Receipt, receipts, null, null, checks, result.Reader.Label);
+        }
+    }
+}

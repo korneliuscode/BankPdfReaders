@@ -3,6 +3,7 @@
 //   belege read <file.pdf|file.txt>...     items and errors of every document
 //   belege compare <file.pdf> <debug.txt>  our text against PP's "Debug: Text aus PDF extrahieren"
 //   belege statement <file.pdf|file.txt>    a statement of an account with all bookings and its balance check
+//   belege check <files|folders>...       many documents at once: kind, checks, missing receipts, holdings
 //   belege depot <file.pdf> [1.8]          a depot statement with its positions, number and total checked
 //   belege mask <file.pdf> [1.8]           the text in its shape: general banking words stay, everything else becomes Xxxx and 9
 //   belege glyphs <file.pdf>               every glyph with the fields of PDFBox's TextPosition
@@ -35,6 +36,8 @@ static class Program
                 return Compare(args[1], args[2]);
             case "statement":
                 return Statement(args[1]);
+            case "check":
+                return CheckAll(args.Skip(1));
             case "depot":
                 return Depot(args[1], args.Length > 2 && args[2] == "1.8" ? PdfBoxVersion.V1_8 : PdfBoxVersion.V3);
             case "mask":
@@ -100,6 +103,40 @@ static class Program
         foreach (var c in checks)
             Console.WriteLine($"   {(c.Passed ? "OK" : "FEHLER")}: {c.Name}" + (c.Passed ? "" : $" (erwartet {c.Expected:N2}, gefunden {c.Actual:N2})"));
         return checks.All(c => c.Passed) ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Many documents at once, as an import takes them: what each is, the calculator's checks of each,
+    /// the receipts that the statements need but that are missing, and the holdings against the trades.
+    /// </summary>
+    static int CheckAll(System.Collections.Generic.IEnumerable<string> inputs)
+    {
+        var files = inputs.SelectMany(p => Directory.Exists(p) ? Directory.EnumerateFiles(p, "*.pdf", SearchOption.AllDirectories) : new[] { p })
+            .OrderBy(f => f, StringComparer.Ordinal).ToList();
+        var set = PdfBelege.Import.DocumentSet.Read(files);
+        int n = 0;
+        foreach (var d in set.Documents)
+        {
+            n++;
+            string what = d.Kind switch
+            {
+                PdfBelege.Import.DocumentKind.AccountStatement => $"Kontoauszug, {d.Statement.Bookings.Count} Buchungen",
+                PdfBelege.Import.DocumentKind.DepotStatement => $"Depotauszug, {d.Depot.Positions.Count} Positionen",
+                PdfBelege.Import.DocumentKind.Receipt => $"{d.Reader}: " + string.Join(", ", d.Receipts.Select(r => $"{r.Kind} {r.Date:dd.MM.yyyy} {r.Amount:N2} {r.Wkn ?? r.Isin}")),
+                _ => "kein Beleg",
+            };
+            Console.WriteLine($"#{n} {Path.GetFileName(d.Path)}: {what}" + (d.Checks.Count == 0 ? "" : d.Passed ? " ✓" : " ✗ " + string.Join("; ", d.Checks.Where(c => !c.Passed).Select(c => c.Name))));
+        }
+        var r = set.Reconciliation;
+        Console.WriteLine();
+        Console.WriteLine($"Wertpapierbuchungen in den Kontoauszügen: {r.Bookings.Count}, mit Beleg {r.Bookings.Count(b => b.Receipt != null)}");
+        foreach (var m in r.MissingReceipts)
+            Console.WriteLine($"   Beleg fehlt: {m.Booking.Kind} {m.Booking.Trade} {m.Booking.BookingDate:dd.MM.yyyy} {m.Booking.Amount:N2} WKN {m.Booking.Wkn}");
+        foreach (var rc in r.ReceiptsWithoutBooking)
+            Console.WriteLine($"   nicht im Kontoauszug: {rc.Kind} {rc.Date:dd.MM.yyyy} {rc.Amount:N2} {rc.Wkn ?? rc.Isin}");
+        foreach (var h in r.Holdings)
+            Console.WriteLine($"   Bestand {h.Statement.Date:dd.MM.yyyy} WKN {h.Position.Wkn}: Depotauszug {h.Position.Quantity:N4}, aus {h.ReceiptCount} Belegen {h.SharesFromReceipts:N4}{(h.Equal ? " ✓" : "")}");
+        return set.Documents.All(d => d.Passed) && !r.MissingReceipts.Any() ? 0 : 1;
     }
 
     static string Describe(Extractor.Item item)

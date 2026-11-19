@@ -14,9 +14,9 @@ Enthalten sind heute die Reader für **Consorsbank** und **DAB**.
 | `src/Generated/` | übersetzter Parser-Rahmen (`PDFParser`, `AbstractPDFExtractor`, `ExtractorUtils`, …), die Reader `ConsorsbankPDFExtractor` und `DABPDFExtractor`, Meldungstexte und Währungen | nie, wird neu erzeugt |
 | `src/Runtime/` | Java-Bibliothek unter Java-Namen (Collections, Regex, BigDecimal, Datum, Zahlenformate) und ein schlankes PP-Modell | ja |
 | `src/PdfText/` | Text aus dem PDF (PdfPig) im Layout von PDFBox 3 oder 1.8 | ja |
-| `src/Import/` | `PdfImport`: liest wie PP mit dem Text von PDFBox 3 und, wenn kein Reader etwas findet, mit dem von PDFBox 1.8 | ja |
+| `src/Import/` | `PdfImport` liest wie PP mit dem Text von PDFBox 3 und, wenn kein Reader etwas findet, mit dem von PDFBox 1.8; `Receipt` ist ein Beleg in neutraler Form; `DocumentSet` liest viele Dokumente auf einmal und ordnet jedes ein | ja |
 | `src/Extensions/` | eigene Reader, wo PP nicht alles liest: Kontoauszug von Consorsbank und DAB mit allen Buchungen und Salden, Depotauszug von Consorsbank mit allen Positionen | ja |
-| `src/Checks/` | Rechner, der die gelesenen Zahlen gegeneinander prüft, ohne selbst Dokumente zu lesen | ja |
+| `src/Checks/` | `Calculator` prüft die gelesenen Zahlen, ohne selbst Dokumente zu lesen; `Reconciliation` hält Kontoauszüge, Belege und Depotauszüge gegeneinander | ja |
 | `tests/Generated/` | übersetzte PP-Tests und Prüf-Matcher | nie, wird neu erzeugt |
 | `tests/TestData/` | Testtexte von PP | nie, wird kopiert |
 | `tools/transpiler/` | Übersetzer (JavaParser) und seine Einstellungen `known.txt` | ja |
@@ -44,6 +44,7 @@ Stück, Wertpapier, Steuern und Gebühren. Weitere Befehle:
 | `text <datei.pdf>` | den Text, wie die Reader ihn sehen |
 | `compare <datei.pdf> <debug.txt>` | jede Zeile des Texts, den PP unter **Datei › Importieren › Debug: Text aus PDF extrahieren** speichert: gleich, nur Leerzeichen anders, anders aufgeteilt oder anders |
 | `statement <datei.pdf>` | einen Kontoauszug mit allen Buchungen und der Prüfung Saldo alt + Buchungen = Saldo neu |
+| `check <dateien oder ordner>` | viele Dokumente auf einmal: was jedes ist, die Prüfungen jedes einzelnen, welche Belege zu den Wertpapierbuchungen der Kontoauszüge fehlen, und den Bestand der Depotauszüge gegen die Käufe und Verkäufe |
 | `depot <datei.pdf>` | einen Depotauszug mit allen Positionen und den Prüfungen Anzahl, Summe und Stück × Kurs |
 | `mask <datei.pdf>` | den Text in seiner Form: allgemeine Bankwörter bleiben, alles andere wird zu Xxxx und 9, Ziffern zu 9; so lässt sich der Aufbau eines Belegs zeigen, ohne Inhalte preiszugeben |
 | `glyphs <datei.pdf>` | jede Glyphe mit den Feldern von PDFBox' `TextPosition`, zum Vergleich Glyphe für Glyphe mit PDFBox |
@@ -62,6 +63,20 @@ erzeugen kann. Was PP nicht liest, steht in eigenen Readern unter `src/Extension
 vom übersetzten Code abhängen. Heute: der Kontoauszug von Consorsbank und DAB mit jeder Buchung,
 auch den Wertpapierbuchungen, die PP den Abrechnungen überlässt, und der Depotauszug von
 Consorsbank, den PP gar nicht liest.
+
+## Prüfungen
+
+Der Rechner liest nichts selbst, er rechnet mit dem, was die Reader geliefert haben:
+
+| Dokument | Prüfung |
+|---|---|
+| Kontoauszug | Saldo alt + alle Buchungen = Saldo neu |
+| Depotauszug | Anzahl Posten, Summe der Kurswerte = Gesamtkurswert, Stück × Kurs = Kurswert |
+| Beleg nach PP | Endbetrag, Stück und der daraus errechnete Kurswert bzw. Bruttobetrag stehen als Zahl im Beleg; Brutto in Fremdwährung × Devisenkurs = Brutto |
+| alle zusammen | jede Wertpapierbuchung im Kontoauszug hat ihren Beleg (gleiche WKN, gleicher Betrag, höchstens zehn Tage Abstand), sonst fehlt er; der Bestand eines Depotauszugs gegen die Käufe und Verkäufe bis zu seinem Stichtag |
+
+PP leitet den Kurswert aus Endbetrag, Gebühren und Steuern ab. Steht der abgeleitete Wert nicht im
+Beleg, hat ein Reader einen Betrag für etwas anderes gehalten.
 
 ## Neu übersetzen
 
