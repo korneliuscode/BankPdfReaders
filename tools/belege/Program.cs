@@ -2,6 +2,7 @@
 //   belege text <file.pdf>                 text as the readers see it
 //   belege read <file.pdf|file.txt>...     items and errors of every document
 //   belege compare <file.pdf> <debug.txt>  our text against PP's "Debug: Text aus PDF extrahieren"
+//   belege glyphs <file.pdf>               every glyph with the fields of PDFBox's TextPosition
 using System;
 using System.IO;
 using System.Linq;
@@ -29,6 +30,9 @@ static class Program
                 return failed == 0 ? 0 : 1;
             case "compare":
                 return Compare(args[1], args[2]);
+            case "glyphs":
+                foreach (var g in PdfTextStripper.Glyphs(args[1])) Console.WriteLine(g);
+                return 0;
             default:
                 Console.Error.WriteLine("unknown command " + args[0]);
                 return 2;
