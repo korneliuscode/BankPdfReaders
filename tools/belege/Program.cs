@@ -15,6 +15,8 @@ static class Program
 {
     static int Main(string[] args)
     {
+        // Umlauts and bullets survive redirection into a file only in UTF-8.
+        Console.OutputEncoding = new System.Text.UTF8Encoding(false);
         if (args.Length < 2) { Console.Error.WriteLine("usage: belege text|read|compare <files>"); return 2; }
         switch (args[0])
         {
@@ -84,25 +86,36 @@ static class Program
         return string.Join(" | ", parts.Where(p => !string.IsNullOrEmpty(p)));
     }
 
-    /// <summary>Line by line comparison of our text with PP's debug text (header lines up to the separator are ignored).</summary>
+    /// <summary>
+    /// Our text against PP's debug text (header lines up to the separator are ignored). Each line of PP's
+    /// text is either found as it is, found apart from blanks, found with its text spread over other
+    /// lines, or missing. A single line split differently would shift a comparison by position, so lines
+    /// are looked up instead. The lines that differ are listed; the last line counts each kind.
+    /// </summary>
     static int Compare(string pdf, string debugText)
     {
-        var ours = PdfTextStripper.GetText(pdf).Split('\n').Select(l => l.TrimEnd()).Where(l => l.Length > 0).ToList();
+        static string Norm(string l) => System.Text.RegularExpressions.Regex.Replace(l.Normalize(System.Text.NormalizationForm.FormC), @"\s+", " ").Trim();
+        var ours = PdfTextStripper.GetText(pdf).Split('\n').Select(Norm).Where(l => l.Length > 0).ToList();
         var theirs = File.ReadAllText(debugText).Replace("\r", "").Split('\n').ToList();
         int sep = theirs.FindIndex(l => l.Trim().StartsWith("-----"));
         if (sep >= 0) theirs = theirs.Skip(sep + 1).ToList();
-        theirs = theirs.Select(l => l.TrimEnd()).Where(l => l.Length > 0 && l.Trim() != "```").ToList();
-        int diffs = 0;
-        for (int i = 0; i < Math.Max(ours.Count, theirs.Count); i++)
+        theirs = theirs.Select(Norm).Where(l => l.Length > 0 && l != "```").ToList();
+        var exact = new HashSet<string>(ours);
+        var withoutBlanks = new HashSet<string>(ours.Select(l => l.Replace(" ", "")));
+        string all = string.Concat(ours.Select(l => l.Replace(" ", "")));
+        int same = 0, blanks = 0, split = 0, other = 0;
+        for (int i = 0; i < theirs.Count; i++)
         {
-            var a = i < ours.Count ? ours[i] : "<fehlt>";
-            var b = i < theirs.Count ? theirs[i] : "<fehlt>";
-            if (a == b) continue;
-            diffs++;
-            Console.WriteLine($"{i + 1,4} unser: {a}");
-            Console.WriteLine($"{i + 1,4} PDFBox: {b}");
+            var line = theirs[i];
+            var compact = line.Replace(" ", "");
+            if (exact.Contains(line)) { same++; continue; }
+            string kind;
+            if (withoutBlanks.Contains(compact)) { blanks++; kind = "Leerzeichen"; }
+            else if (all.Contains(compact)) { split++; kind = "Aufteilung"; }
+            else { other++; kind = "anders"; }
+            Console.WriteLine($"{i + 1,4} {kind,-11} PDFBox: {line}");
         }
-        Console.WriteLine(diffs == 0 ? "gleich" : diffs + " abweichende Zeilen von " + Math.Max(ours.Count, theirs.Count));
-        return diffs == 0 ? 0 : 1;
+        Console.WriteLine($"PDFBox-Zeilen {theirs.Count}: gleich {same}, nur Leerzeichen {blanks}, anders aufgeteilt {split}, anders {other} (unsere Zeilen: {ours.Count})");
+        return same == theirs.Count && ours.Count == theirs.Count ? 0 : 1;
     }
 }
