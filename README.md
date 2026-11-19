@@ -1,7 +1,11 @@
-# Spike: Reader von Portfolio Performance in C#
+# BankPdfReaders
 
-Die PDF-Reader von Portfolio Performance (PP) für **Consorsbank** und **DAB**, mechanisch von
-Java nach C# übersetzt, mit allen ihren PP-Tests. Nicht öffentlich, nur zum Ausprobieren.
+Liest Belege von Banken und Brokern als PDF in .NET: die PDF-Reader von
+[Portfolio Performance](https://github.com/portfolio-performance/portfolio) (PP), mechanisch von
+Java nach C# übersetzt und mit allen ihren PP-Tests, auf einer Textschicht über
+[PdfPig](https://github.com/UglyToad/PdfPig), die den Text so liefert wie PDFBox in PP.
+
+Enthalten sind heute die Reader für **Consorsbank** und **DAB**.
 
 ## Aufbau
 
@@ -30,9 +34,15 @@ dotnet run --project tools/belege -- read Belege/*.pdf
 ```
 
 Zeigt je Datei, welcher Reader sie erkennt, und die gelesenen Buchungen mit Datum, Betrag,
-Stück, Wertpapier, Steuern und Gebühren. `text <datei.pdf>` zeigt den Text, wie die Reader
-ihn sehen. `compare <datei.pdf> <debug.txt>` vergleicht ihn Zeile für Zeile mit dem Text, den
-PP unter **Datei › Importieren › Debug: Text aus PDF extrahieren** speichert.
+Stück, Wertpapier, Steuern und Gebühren. Weitere Befehle:
+
+| Befehl | zeigt |
+|---|---|
+| `text <datei.pdf>` | den Text, wie die Reader ihn sehen |
+| `compare <datei.pdf> <debug.txt>` | jede Zeile des Texts, den PP unter **Datei › Importieren › Debug: Text aus PDF extrahieren** speichert: gleich, nur Leerzeichen anders, anders aufgeteilt oder anders |
+| `glyphs <datei.pdf>` | jede Glyphe mit den Feldern von PDFBox' `TextPosition`, zum Vergleich Glyphe für Glyphe mit PDFBox |
+
+Belege enthalten persönliche Daten: Sie gehören nie in dieses Repository, auch nicht ihre Texte.
 
 ## Neu übersetzen
 
@@ -49,6 +59,11 @@ dotnet test tests/PdfBelege.Tests.csproj
 Was der Übersetzer nicht ausdrücken kann, schreibt er als `#error TRANSPILE` in die Ausgabe;
 der Build schlägt dann fehl, statt still falsch zu übersetzen. Sonderfälle (eine anonyme Klasse,
 die Krypto-Suche von PP, Arität von Methodenreferenzen) stehen in `tools/transpiler/known.txt`.
+
+## Lizenz
+
+Die übersetzten Teile von PP stehen wie PP unter der Eclipse Public License 1.0 (`LICENSE`),
+die Herkunft der einzelnen Teile steht in `NOTICE.md`.
 
 ## Nicht enthalten
 
