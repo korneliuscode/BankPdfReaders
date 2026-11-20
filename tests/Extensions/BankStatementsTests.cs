@@ -12,6 +12,9 @@ namespace PdfBelege.Tests.Extensions
 {
     public sealed class BankStatementsTests
     {
+        static PdfBoxVersion VersionOf(string path) =>
+            File.ReadLines(Path.Combine(AppContext.BaseDirectory, "TestData", path)).First().Contains("1.8") ? PdfBoxVersion.V1_8 : PdfBoxVersion.V3;
+
         static string TestText(string path)
         {
             var lines = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "TestData", path));
@@ -20,6 +23,56 @@ namespace PdfBelege.Tests.Extensions
         }
 
         [Theory]
+        [InlineData("comdirect/Finanzreport03.txt")]
+        [InlineData("comdirect/Finanzreport04.txt")]
+        [InlineData("comdirect/Finanzreport05.txt")]
+        [InlineData("comdirect/Finanzreport06.txt")]
+        [InlineData("comdirect/Finanzreport08MitAuslandsueberweisung.txt")]
+        [InlineData("comdirect/Finanzreport09MitSteuerverrechnungNegativ.txt")]
+        [InlineData("comdirect/Finanzreport10MitSteuerverrechnungPositiv.txt")]
+        [InlineData("comdirect/Finanzreport11.txt")]
+        [InlineData("comdirect/Finanzreport12.txt")]
+        [InlineData("comdirect/Finanzreport13.txt")]
+        [InlineData("comdirect/Finanzreport14.txt")]
+        [InlineData("comdirect/Finanzreport15.txt")]
+        [InlineData("consorsbank/Kontoauszug01.txt")]
+        [InlineData("consorsbank/Kontoauszug02.txt")]
+        [InlineData("consorsbank/Kontoauszug03.txt")]
+        [InlineData("consorsbank/Kontoauszug04.txt")]
+        [InlineData("consorsbank/Kontoauszug05.txt")]
+        [InlineData("consorsbank/Kontoauszug06.txt")]
+        [InlineData("consorsbank/Kontoauszug07.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug01.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug02.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug03.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug04.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug05.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug06.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug07.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug09.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug10.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug11.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug12.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug14.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug15.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug16.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug17.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug18.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug20.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug21.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug22.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug24.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug27.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug28.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug29.txt")]
+        [InlineData("dadatbankenhaus/Kontoauszug30.txt")]
+        [InlineData("dadatbankenhaus/StornoKontoauszug01.txt")]
+        [InlineData("deutschebank/GiroKontoauszug05.txt")]
+        [InlineData("deutschebank/GiroKontoauszug08.txt")]
+        [InlineData("deutschebank/GiroKontoauszug09.txt")]
+        [InlineData("deutschebank/GiroKontoauszug10.txt")]
+        [InlineData("deutschebank/GiroKontoauszug11.txt")]
+        [InlineData("direkt1822bank/Kontoauszug01.txt")]
         [InlineData("dkb/GiroKontoauszug07.txt")]
         [InlineData("dkb/GiroKontoauszug08.txt")]
         [InlineData("dkb/GiroKontoauszug09.txt")]
@@ -45,6 +98,16 @@ namespace PdfBelege.Tests.Extensions
         [InlineData("dkb/TagesgeldKontoauszug01.txt")]
         [InlineData("dkb/TagesgeldKontoauszug02.txt")]
         [InlineData("dkb/TagesgeldKontoauszug04.txt")]
+        [InlineData("fintechgroupbank/FinTechKontoauszug02.txt")]
+        [InlineData("fintechgroupbank/FinTechKontoauszug04.txt")]
+        [InlineData("fintechgroupbank/FinTechKontoauszug05.txt")]
+        [InlineData("fintechgroupbank/FinTechKontoauszug06.txt")]
+        [InlineData("fintechgroupbank/FlatExDegiroKontoauszug03.txt")]
+        [InlineData("fintechgroupbank/FlatExDegiroKontoauszug06.txt")]
+        [InlineData("fintechgroupbank/FlatExKontoauszug02.txt")]
+        [InlineData("fintechgroupbank/FlatExKontoauszug04.txt")]
+        [InlineData("fintechgroupbank/biwAGKontoauszug02.txt")]
+        [InlineData("fintechgroupbank/biwAGKontoauszug03.txt")]
         [InlineData("ingdiba/ExtraKontoauszug01.txt")]
         [InlineData("ingdiba/ExtraKontoauszug02.txt")]
         [InlineData("ingdiba/ExtraKontoauszug03.txt")]
@@ -52,15 +115,85 @@ namespace PdfBelege.Tests.Extensions
         [InlineData("ingdiba/GiroKontoauszug02.txt")]
         [InlineData("ingdiba/GiroKontoauszug08.txt")]
         [InlineData("ingdiba/GiroKontoauszug09.txt")]
-        [InlineData("consorsbank/Kontoauszug01.txt")]
-        [InlineData("consorsbank/Kontoauszug07.txt")]
+        [InlineData("ingdiba/VLKontoauszug01.txt")]
+        [InlineData("ingdiba/VLKontoauszug02.txt")]
+        [InlineData("ingdiba/VLKontoauszug03.txt")]
+        [InlineData("merkurprivatbank/Kontoauszug01.txt")]
+        [InlineData("merkurprivatbank/Kontoauszug02.txt")]
+        [InlineData("oldenburgischelandesbankag/Kontoauszug01.txt")]
+        [InlineData("oldenburgischelandesbankag/Kontoauszug02.txt")]
+        [InlineData("oldenburgischelandesbankag/Kontoauszug03.txt")]
+        [InlineData("onvista/Kontoauszug01.txt")]
+        [InlineData("onvista/Kontoauszug02.txt")]
+        [InlineData("onvista/Kontoauszug03.txt")]
+        [InlineData("onvista/Kontoauszug04.txt")]
+        [InlineData("onvista/Kontoauszug06.txt")]
+        [InlineData("onvista/Kontoauszug07.txt")]
+        [InlineData("onvista/Kontoauszug08.txt")]
+        [InlineData("onvista/Kontoauszug09.txt")]
+        [InlineData("onvista/Kontoauszug10.txt")]
+        [InlineData("onvista/Kontoauszug11.txt")]
+        [InlineData("onvista/Kontoauszug12.txt")]
+        [InlineData("onvista/Kontoauszug13.txt")]
+        [InlineData("onvista/Kontoauszug15.txt")]
+        [InlineData("onvista/Kontoauszug17.txt")]
+        [InlineData("raiffeisenbankgruppe/Kontoauszug03.txt")]
+        [InlineData("raiffeisenbankgruppe/Kontoauszug04.txt")]
+        [InlineData("raiffeisenbankgruppe/Kontoauszug05.txt")]
+        [InlineData("raiffeisenbankgruppe/Kontoauszug06.txt")]
+        [InlineData("raiffeisenbankgruppe/Kontoauszug08.txt")]
+        [InlineData("raiffeisenbankgruppe/Kontoauszug09.txt")]
+        [InlineData("raiffeisenbankgruppe/Kontoauszug10.txt")]
+        [InlineData("sbroker/GiroKontoauszug01.txt")]
+        [InlineData("sbroker/GiroKontoauszug02.txt")]
+        [InlineData("sbroker/GiroKontoauszug03.txt")]
+        [InlineData("sbroker/GiroKontoauszug04.txt")]
+        [InlineData("sbroker/GiroKontoauszug07.txt")]
+        [InlineData("sbroker/GiroKontoauszug16.txt")]
+        [InlineData("sbroker/GiroKontoauszug17.txt")]
+        [InlineData("sbroker/GiroKontoauszug29.txt")]
+        [InlineData("sbroker/GiroKontoauszug30.txt")]
+        [InlineData("sbroker/GiroKontoauszug35.txt")]
+        [InlineData("sbroker/GiroKontoauszug36.txt")]
+        [InlineData("sbroker/GiroKontoauszug38.txt")]
+        [InlineData("sbroker/GiroKontoauszug43.txt")]
+        [InlineData("sbroker/GiroKontoauszug45.txt")]
+        [InlineData("sbroker/GiroKontoauszug46.txt")]
+        [InlineData("sbroker/KreditKontoauszug05.txt")]
+        [InlineData("scalablecapital/Kontoauszug05.txt")]
+        [InlineData("scalablecapital/Kontoauszug07.txt")]
+        [InlineData("tradegateag/Kontoauszug01.txt")]
+        [InlineData("tradegateag/Kontoauszug02.txt")]
+        [InlineData("traderepublic/Kontoauszug06.txt")]
+        [InlineData("traderepublic/Kontoauszug09.txt")]
+        [InlineData("traderepublic/Kontoauszug10.txt")]
+        [InlineData("traderepublic/Kontoauszug12.txt")]
+        [InlineData("traderepublic/Kontoauszug16.txt")]
+        [InlineData("traderepublic/Kontoauszug17.txt")]
+        [InlineData("traderepublic/Kontoauszug18.txt")]
+        [InlineData("traderepublic/Kontoauszug21.txt")]
+        [InlineData("traderepublic/Kontoauszug23.txt")]
+        [InlineData("traderepublic/Kontoauszug24.txt")]
+        [InlineData("traderepublic/Kontoauszug25.txt")]
+        [InlineData("traderepublic/Kontoauszug27.txt")]
+        [InlineData("traderepublic/Kontoauszug28.txt")]
+        [InlineData("traderepublic/Kontoauszug30.txt")]
+        [InlineData("traderepublic/Kontoauszug32.txt")]
+        [InlineData("traderepublic/Kontoauszug33.txt")]
+        [InlineData("traderepublic/Kontoauszug34.txt")]
+        [InlineData("traderepublic/Kontoauszug37.txt")]
+        [InlineData("traderepublic/Kontoauszug38.txt")]
+        [InlineData("traderepublic/Kontoauszug39.txt")]
+        [InlineData("traderepublic/Kontoauszug41.txt")]
+        [InlineData("traderepublic/Kontoauszug42.txt")]
+        [InlineData("umweltbankag/Kontoauszug01.txt")]
         public void PublicStatements_AddUp(string path)
         {
-            var result = BankStatements.ReadText(TestText(path), PdfBoxVersion.V3, Path.GetFileName(path));
+            var results = BankStatements.ReadAllText(TestText(path), VersionOf(path), Path.GetFileName(path));
 
-            Assert.NotNull(result);
-            Assert.True(result.Complete, $"{path}: {result.Missing} missing");
-            Assert.NotEmpty(result.Statement.Bookings);
+            Assert.NotEmpty(results);
+            Assert.All(results, r => Assert.True(r.Complete, $"{path}: {r.Missing} missing"));
+            Assert.All(results, r => Assert.NotEmpty(r.Statement.Bookings));
         }
 
         [Fact]
@@ -110,6 +243,39 @@ namespace PdfBelege.Tests.Extensions
             Assert.NotNull(result);
             Assert.False(result.Complete);
             Assert.NotEqual(0m, result.Missing);
+        }
+
+        [Fact]
+        public void ReportOfSeveralAccounts_GivesAStatementPerAccount()
+        {
+            var results = BankStatements.ReadAllText(TestText("comdirect/Finanzreport04.txt"));
+
+            Assert.Equal(3, results.Count);
+            Assert.All(results, r => Assert.True(r.Complete));
+            Assert.StartsWith("Girokonto", results[0].Title, StringComparison.Ordinal);
+            Assert.Equal("Tagesgeld PLUS-Konto", results[1].Title);
+        }
+
+        [Fact]
+        public void BalanceAfterEachBooking_GivesTheAmounts()
+        {
+            // Trade Republic prints the balance after each booking and the day with the name of the month.
+            var result = BankStatements.ReadText(TestText("traderepublic/Kontoauszug06.txt"));
+
+            Assert.True(result.Complete);
+            Assert.Contains(result.Statement.Bookings, b => b.BookingDate == new DateTime(2024, 4, 1) && b.Amount == 147.34m);
+            Assert.Contains(result.Statement.Bookings, b => b.BookingDate == new DateTime(2024, 4, 3) && b.Amount == -5.00m);
+        }
+
+        [Fact]
+        public void SignInFrontAndDayWithoutYear_AreRead()
+        {
+            // Deutsche Bank: "15.10. 15.10. SEPA Überweisung von + 400,00", the old balance on the line below its words.
+            var result = BankStatements.ReadText(TestText("deutschebank/GiroKontoauszug10.txt"));
+
+            Assert.True(result.Complete);
+            Assert.Contains(result.Statement.Bookings, b => b.BookingDate == new DateTime(2025, 10, 15) && b.Amount == 400.00m);
+            Assert.Contains(result.Statement.Bookings, b => b.BookingDate == new DateTime(2025, 10, 21) && b.Amount == -200.00m);
         }
 
         [Fact]
