@@ -59,7 +59,8 @@ namespace PdfBelege.Import
         /// The bookings of a document that a reader took; the securities it only names are left out. A delivery
         /// that PP reads but does not import, such as an exchange of a fund merger or a transfer between depots,
         /// is kept as a delivery when it has its date, shares and security: an application can book it, PP
-        /// only lacks the transaction type for it.
+        /// only lacks the transaction type for it. A cancellation of an income (STORNO), which PP reads but does
+        /// not import, is kept as the income with every amount turned round: the money the bank took back.
         /// </summary>
         public static IReadOnlyList<Receipt> From(DocumentResult document)
         {
@@ -71,6 +72,19 @@ namespace PdfBelege.Import
             {
                 if (item is Extractor.SkippedItem)
                     continue;
+                if (item.isFailure() && IsCancelledIncome(item))
+                {
+                    var income = FromAccount((AccountTransaction)item.getSubject());
+                    list.Add(income with
+                    {
+                        Amount = -income.Amount,
+                        GrossValue = -income.GrossValue,
+                        Fees = -income.Fees,
+                        Taxes = -income.Taxes,
+                        ForexGross = -income.ForexGross,
+                    });
+                    continue;
+                }
                 if (item.isFailure() && !IsReadDelivery(item.getSubject()))
                     continue;
                 switch (item.getSubject())
@@ -88,6 +102,12 @@ namespace PdfBelege.Import
             }
             return list;
         }
+
+        static bool IsCancelledIncome(Extractor.Item item) =>
+            item.getFailureMessage() == name.abuchen.portfolio.Messages.MsgErrorTransactionOrderCancellationUnsupported
+            && item.getSubject() is AccountTransaction at
+            && at.getType() is AccountTransaction.Type.DIVIDENDS or AccountTransaction.Type.INTEREST
+            && at.getDateTime() != null;
 
         static bool IsReadDelivery(object subject) =>
             subject is PortfolioTransaction pt

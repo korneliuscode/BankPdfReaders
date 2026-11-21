@@ -31,7 +31,7 @@ Welche übersetzt werden, steht in `tools/transpiler/files.txt`.
 dotnet test tests/PdfBelege.Tests.csproj
 ```
 
-Ergebnis heute: 2.879 Tests grün, 17 übersprungen. Die übersprungenen sind Krypto-Tests (Bison, BSDEX, Trade Republic
+Ergebnis heute: 2.880 Tests grün, 17 übersprungen. Die übersprungenen sind Krypto-Tests (Bison, BSDEX, Trade Republic
 und andere), die Name und Kursquelle aus PPs Online-Suche nach Coins prüfen; die Übersetzung hat keine Online-Suche,
 der Name des Wertpapiers bleibt so, wie er im Dokument steht. Sie stehen mit `online` in `tools/transpiler/known.txt`.
 
