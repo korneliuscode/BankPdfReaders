@@ -34,5 +34,14 @@ namespace PdfBelege.Tests.Import
         {
             Assert.Equal(("", false), DocumentSet.AccountOf("Ertragsgutschrift"));
         }
+
+        [Fact]
+        public void SettlementOf_ReadsTheAccountNumberOrTheIbanOfTheChargedAccount()
+        {
+            Assert.Equal("0987654321", DocumentSet.SettlementOf("Bestand zulasten Girosammelverwahrung\nzulasten Konto-Nr. 0987654321 1.214,90 EUR"));
+            Assert.Equal("0987654321", DocumentSet.SettlementOf("ZU LASTEN KONTO-NR. 0987 654 321 / IBAN DE15760300800987654321"));
+            Assert.Equal("0987654321", DocumentSet.SettlementOf("Netto zugunsten IBAN DE15 7603 0080 0987 6543 21 0,00 EUR"));
+            Assert.Equal("", DocumentSet.SettlementOf("Bestand zulasten Girosammelverwahrung"));
+        }
     }
 }
