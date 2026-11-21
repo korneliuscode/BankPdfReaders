@@ -18,7 +18,7 @@ Welche übersetzt werden, steht in `tools/transpiler/files.txt`.
 | `src/Runtime/` | Java-Bibliothek unter Java-Namen (Collections, Regex, BigDecimal, Datum, Zahlenformate) und ein schlankes PP-Modell | ja |
 | `src/PdfText/` | Text aus dem PDF (PdfPig) im Layout von PDFBox 3 oder 1.8 | ja |
 | `src/Import/` | `PdfImport` liest wie PP mit dem Text von PDFBox 3 und, wenn kein Reader etwas findet, mit dem von PDFBox 1.8; `Receipt` ist ein Beleg in neutraler Form; `DocumentSet` liest viele Dokumente auf einmal und ordnet jedes ein | ja |
-| `src/Extensions/` | eigene Reader, wo PP nicht alles liest: Kontoauszug von Consorsbank und DAB mit allen Buchungen und Salden, Depotauszug von Consorsbank mit allen Positionen | ja |
+| `src/Extensions/` | eigene Reader, wo PP nicht alles liest: Kontoauszug von Consorsbank und DAB mit allen Buchungen und Salden, Depotauszug von Consorsbank mit allen Positionen, Wertpapiereingang und steuerpflichtiger Fondsumtausch von Consorsbank | ja |
 | `src/Checks/` | `Calculator` prüft die gelesenen Zahlen, ohne selbst Dokumente zu lesen; `Reconciliation` hält Kontoauszüge, Belege und Depotauszüge gegeneinander | ja |
 | `tests/Generated/` | übersetzte PP-Tests und Prüf-Matcher | nie, wird neu erzeugt |
 | `tests/TestData/` | Testtexte von PP | nie, wird kopiert |
@@ -31,7 +31,7 @@ Welche übersetzt werden, steht in `tools/transpiler/files.txt`.
 dotnet test tests/PdfBelege.Tests.csproj
 ```
 
-Ergebnis heute: 2.876 Tests grün, 17 übersprungen. Die übersprungenen sind Krypto-Tests (Bison, BSDEX, Trade Republic
+Ergebnis heute: 2.879 Tests grün, 17 übersprungen. Die übersprungenen sind Krypto-Tests (Bison, BSDEX, Trade Republic
 und andere), die Name und Kursquelle aus PPs Online-Suche nach Coins prüfen; die Übersetzung hat keine Online-Suche,
 der Name des Wertpapiers bleibt so, wie er im Dokument steht. Sie stehen mit `online` in `tools/transpiler/known.txt`.
 
@@ -66,8 +66,10 @@ geben dabei nur Anzahlen aus.
 Der übersetzte Code von PP wird nie von Hand geändert, damit ein Update von PP ihn einfach neu
 erzeugen kann. Was PP nicht liest, steht in eigenen Readern unter `src/Extensions/`, die nicht
 vom übersetzten Code abhängen. Heute: der Kontoauszug von Consorsbank und DAB mit jeder Buchung,
-auch den Wertpapierbuchungen, die PP den Abrechnungen überlässt, und der Depotauszug von
-Consorsbank, den PP gar nicht liest.
+auch den Wertpapierbuchungen, die PP den Abrechnungen überlässt, der Depotauszug von
+Consorsbank, den PP gar nicht liest, und zwei Schreiben der Consorsbank, die Stück ohne Kauf
+bewegen: der Wertpapiereingang (WERTPAPIER EINGANG) und der steuerpflichtige Umtausch einer
+Fondsfusion (UMT.AUSGANG STEUERR.), der die Stück zum Kurswert ausbucht und die Steuer belastet.
 
 ## Prüfungen
 
