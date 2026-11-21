@@ -44,7 +44,10 @@ namespace PdfBelege.Checks
             var checks = new List<Check>();
             decimal amount = Math.Abs(receipt.Amount);
             if (amount != 0)
-                checks.Add(new Check("Endbetrag steht im Beleg", numbers.Contains(amount), amount, numbers.Contains(amount) ? amount : 0));
+            {
+                bool stands = numbers.Contains(amount) || Derived(receipt, numbers);
+                checks.Add(new Check("Endbetrag steht im Beleg", stands, amount, stands ? amount : 0));
+            }
             bool hasCosts = receipt.Fees != 0 || receipt.Taxes != 0;
             if (receipt.GrossValue != 0 && hasCosts)
                 checks.Add(new Check("Kurswert bzw. Brutto (Endbetrag ∓ Kosten ∓ Steuern) steht im Beleg", numbers.Contains(Math.Abs(receipt.GrossValue)), Math.Abs(receipt.GrossValue), numbers.Contains(Math.Abs(receipt.GrossValue)) ? Math.Abs(receipt.GrossValue) : 0));
@@ -58,6 +61,21 @@ namespace PdfBelege.Checks
                 checks.Add(new Check("Brutto in Fremdwährung × Devisenkurs = Brutto", ok, gross, Math.Abs(viaRate - gross) < Math.Abs(viaInverse - gross) ? viaRate : viaInverse));
             }
             return checks.ToArray();
+        }
+
+        /// <summary>
+        /// A final amount the document does not print but gives by its other numbers: gross, fees and taxes
+        /// all stand in it and the gross less or plus the costs is the amount, as in a closing of an account
+        /// that prints the interest and the taxes on it, then only the new balance.
+        /// </summary>
+        static bool Derived(Receipt receipt, HashSet<decimal> numbers)
+        {
+            decimal gross = Math.Abs(receipt.GrossValue), fees = Math.Abs(receipt.Fees), taxes = Math.Abs(receipt.Taxes);
+            if (gross == 0 || fees + taxes == 0 || !numbers.Contains(gross)
+                || (fees != 0 && !numbers.Contains(fees)) || (taxes != 0 && !numbers.Contains(taxes)))
+                return false;
+            decimal amount = Math.Abs(receipt.Amount);
+            return gross - fees - taxes == amount || gross + fees + taxes == amount;
         }
 
         /// <summary>

@@ -55,5 +55,37 @@ namespace PdfBelege.Tests.Checks
 
             Assert.False(checks.Single(c => c.Name.StartsWith("Kurswert")).Passed);
         }
+
+        const string Closing = """
+            ABSCHLUSS FÜR KONTO 0123 456 789 VOM 31.12.2025 BIS 31.03.2026/EUR
+            ZINSEN
+            0,30000 % HABENZINS 31.12.25-07.03.26 2,78 H
+            0,60000 % HABENZINS 07.03.26-31.03.26 1,91 H
+            SUMME DER ABSCHLUSSPOSTEN 4,69 H
+            25,000% KAPITALERTRAGSTEUER AUS EUR 4,69 H 1,17 S
+            5,500% SOLIDARITAETSZUSCHLAG AUS EUR 1,17 S 0,06 S
+            SUMME STEUERN 1,23 S
+            RECHNUNGSABSCHLUSSSALDO PER 31.03.2026 4.974,78 H
+            """;
+
+        [Fact]
+        public void FinalAmountTheDocumentGivesByGrossAndTaxes_Passes()
+        {
+            var interest = new Receipt(ReceiptKind.Interest, new DateTime(2026, 3, 31), 3.46m, "EUR", 0, null, null, null, 0, 1.23m, 4.69m, null, null, null, null);
+
+            var checks = Calculator.Receipt(interest, Calculator.NumbersIn(Closing));
+
+            Assert.All(checks, c => Assert.True(c.Passed, c.Name));
+        }
+
+        [Fact]
+        public void FinalAmountThatNoPrintedNumbersGive_Fails()
+        {
+            var interest = new Receipt(ReceiptKind.Interest, new DateTime(2026, 3, 31), 3.50m, "EUR", 0, null, null, null, 0, 1.19m, 4.69m, null, null, null, null);
+
+            var checks = Calculator.Receipt(interest, Calculator.NumbersIn(Closing));
+
+            Assert.False(checks.Single(c => c.Name == "Endbetrag steht im Beleg").Passed);
+        }
     }
 }
