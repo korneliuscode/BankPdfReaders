@@ -37,9 +37,13 @@ namespace PdfBelege.Import
 
         /// <summary>
         /// The number of the account or depot the document belongs to, digits only, as it prints it: the account
-        /// of a statement, the depot of a depot statement or a receipt; empty when it names none.
+        /// of a statement, the depot of a depot statement or a receipt, the account of a receipt that names no
+        /// depot, such as the closing of an account; empty when it names none.
         /// </summary>
         public string Account { get; init; } = "";
+
+        /// <summary>Whether <see cref="Account"/> is the number of a depot.</summary>
+        public bool IsDepot { get; init; }
     }
 
     public sealed record DocumentSetResult(IReadOnlyList<ReadDocument> Documents, ReconciliationResult Reconciliation);
@@ -69,7 +73,7 @@ namespace PdfBelege.Import
             var depot = ConsorsbankDepotStatement.Read(text);
             if (depot != null)
                 return new ReadDocument(path, DocumentKind.DepotStatement, Array.Empty<Receipt>(), null, depot,
-                    Calculator.DepotStatement(depot), "Depotauszug") { Account = Digits(depot.DepotNumber) };
+                    Calculator.DepotStatement(depot), "Depotauszug") { Account = Digits(depot.DepotNumber), IsDepot = true };
 
             // Notices of shares moved that no reader of PP takes.
             var deliveries = ConsorsbankDeliveries.Read(text);
@@ -77,7 +81,7 @@ namespace PdfBelege.Import
             {
                 var printed = Calculator.NumbersIn(text);
                 return new ReadDocument(path, DocumentKind.Receipt, deliveries, null, null,
-                    deliveries.SelectMany(r => Calculator.Receipt(r, printed)).ToList(), "Consorsbank") { Account = DepotOf(text) };
+                    deliveries.SelectMany(r => Calculator.Receipt(r, printed)).ToList(), "Consorsbank") { Account = DepotOf(text), IsDepot = true };
             }
 
             var result = PdfImport.ReadText(Path.GetFileName(path), text, PdfBoxVersion.V3);
@@ -93,15 +97,31 @@ namespace PdfBelege.Import
             var receipts = Receipts.From(result);
             var numbers = Calculator.NumbersIn(readText);
             var checks = receipts.SelectMany(r => Calculator.Receipt(r, numbers)).ToList();
-            return new ReadDocument(path, DocumentKind.Receipt, receipts, null, null, checks, result.Reader.Label) { Account = DepotOf(readText) };
+            var (account, isDepot) = AccountOf(readText);
+            return new ReadDocument(path, DocumentKind.Receipt, receipts, null, null, checks, result.Reader.Label) { Account = account, IsDepot = isDepot };
         }
 
         static readonly System.Text.RegularExpressions.Regex DepotNumber =
             new(@"Depot(?:nummer|-Nr\.|nr\.?)\s*:?\s*(\d[\d ]{5,})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
+        static readonly System.Text.RegularExpressions.Regex AccountNumber =
+            new(@"Konto(?:nummer|-Nr\.|nr\.?)\s*:?\s*(\d[\d ]{5,})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
         /// <summary>The depot a receipt names, digits only; empty when it names none.</summary>
         static string DepotOf(string text) =>
             DepotNumber.Match(text) is { Success: true } m ? Digits(m.Groups[1].Value) : "";
+
+        /// <summary>
+        /// The depot a receipt names, else the account it names, digits only; empty when it names neither.
+        /// A settlement names the account it charges as well, so the depot comes first.
+        /// </summary>
+        public static (string Number, bool IsDepot) AccountOf(string text)
+        {
+            string depot = DepotOf(text);
+            if (depot.Length > 0)
+                return (depot, true);
+            return AccountNumber.Match(text) is { Success: true } m ? (Digits(m.Groups[1].Value), false) : ("", false);
+        }
 
         static string Digits(string text) => new((text ?? "").Where(char.IsDigit).ToArray());
     }
