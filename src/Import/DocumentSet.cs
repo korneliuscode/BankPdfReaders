@@ -65,6 +65,15 @@ namespace PdfBelege.Import
                 return new ReadDocument(path, DocumentKind.DepotStatement, Array.Empty<Receipt>(), null, depot,
                     Calculator.DepotStatement(depot), "Depotauszug");
 
+            // Notices of shares moved that no reader of PP takes.
+            var deliveries = ConsorsbankDeliveries.Read(text);
+            if (deliveries.Count > 0)
+            {
+                var printed = Calculator.NumbersIn(text);
+                return new ReadDocument(path, DocumentKind.Receipt, deliveries, null, null,
+                    deliveries.SelectMany(r => Calculator.Receipt(r, printed)).ToList(), "Consorsbank");
+            }
+
             var result = PdfImport.ReadText(Path.GetFileName(path), text, PdfBoxVersion.V3);
             string readText = text;
             if (result.Reader == null)
