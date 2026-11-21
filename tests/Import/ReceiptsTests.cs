@@ -47,5 +47,16 @@ namespace PdfBelege.Tests.Import
             Assert.Equal(333m, inbound.Shares);
             Assert.Equal(1261.51m, inbound.GrossValue);
         }
+    
+        [Fact]
+        public void ACancelledDividend_IsTheDividendWithEveryAmountTurnedRound()
+        {
+            var r = Single("consorsbank", "DividendeStorno01.txt");
+
+            Assert.Equal(ReceiptKind.Dividend, r.Kind);
+            Assert.True(r.Amount < 0m);
+            Assert.True(r.GrossValue < 0m);
+            Assert.True(r.Taxes <= 0m);
+        }
     }
 }
