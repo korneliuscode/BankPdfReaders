@@ -55,28 +55,39 @@ namespace PdfBelege.Import
         /// trade turned round, the money and the shares go back.
         /// </summary>
         public bool Cancellation { get; init; }
+
+        /// <summary>Whether the receipt settles anew a purchase or sale whose first settlement was cancelled (Neuabrechnung).</summary>
+        public bool NewSettlement { get; init; }
     }
 
     public static class Receipts
     {
-        static readonly System.Text.RegularExpressions.Regex StornoLine = new(@"\bStorno\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        static readonly System.Text.RegularExpressions.Regex NewSettlement = new(@"Neuabr", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static readonly System.Text.RegularExpressions.Regex StornoWord = new(@"\bStorno\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static readonly System.Text.RegularExpressions.Regex NewSettlementWord = new(@"Neuabr", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        /// <summary>The notice both documents of a correction carry, the cancellation and the new settlement.</summary>
+        static readonly System.Text.RegularExpressions.Regex CorrectionNotice = new(@"Storno\s*/\s*Neuabr", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         /// <summary>
         /// The trade of a settlement that cancels a purchase or sale (Storno), which PP reads as the trade
-        /// itself: the document holds one trade, and a line of it names the cancellation, not the new
-        /// settlement that may follow it ("Neuabrechnung"). Its amounts turn round and it is marked as
-        /// <see cref="Receipt.Cancellation"/>. A report of many trades, in which one line may tell of a
+        /// itself, and the trade of the new settlement after it (Neuabrechnung). The document holds one trade;
+        /// a line of it that names the new settlement makes it one, else a line that names the cancellation
+        /// makes it a cancellation; the notice both carry ("Storno/Neuabrechnung") names neither. The amounts
+        /// of a cancellation turn round and it is marked as <see cref="Receipt.Cancellation"/>, a new settlement
+        /// as <see cref="Receipt.NewSettlement"/>. A report of many trades, in which one line may tell of a
         /// cancellation, and any other receipt stay as they are.
         /// </summary>
         public static IReadOnlyList<Receipt> WithCancellations(string text, IReadOnlyList<Receipt> receipts)
         {
-            bool cancels = receipts.Count(r => r.Kind is ReceiptKind.Buy or ReceiptKind.Sell) == 1
-                && text.Split('\n').Any(l => StornoLine.IsMatch(l) && !NewSettlement.IsMatch(l));
-            if (!cancels)
+            if (receipts.Count(r => r.Kind is ReceiptKind.Buy or ReceiptKind.Sell) != 1)
                 return receipts;
-            return receipts.Select(r => r.Kind is ReceiptKind.Buy or ReceiptKind.Sell
-                ? r with
+            var lines = text.Split('\n').Where(l => !CorrectionNotice.IsMatch(l)).ToList();
+            bool newSettlement = lines.Any(l => NewSettlementWord.IsMatch(l));
+            bool cancels = !newSettlement && lines.Any(l => StornoWord.IsMatch(l));
+            if (!newSettlement && !cancels)
+                return receipts;
+            return receipts.Select(r => r.Kind is not (ReceiptKind.Buy or ReceiptKind.Sell) ? r
+                : newSettlement ? r with { NewSettlement = true }
+                : r with
                 {
                     Amount = -r.Amount,
                     GrossValue = -r.GrossValue,
@@ -84,8 +95,7 @@ namespace PdfBelege.Import
                     Taxes = -r.Taxes,
                     ForexGross = -r.ForexGross,
                     Cancellation = true,
-                }
-                : r).ToList();
+                }).ToList();
         }
 
         const decimal AmountFactor = 100m;

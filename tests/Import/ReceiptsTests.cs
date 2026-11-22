@@ -83,7 +83,19 @@ namespace PdfBelege.Tests.Import
             var sale = Assert.Single(Receipts.WithCancellations(text, new[] { Sale() }));
 
             Assert.False(sale.Cancellation);
+            Assert.True(sale.NewSettlement);
             Assert.Equal(1153.90m, sale.Amount);
+        }
+
+        [Fact]
+        public void ANewSettlementThatNamesTheCancellationOnAnotherLine_IsNoCancellation()
+        {
+            const string text = "Wertpapier Abrechnung Verkauf - Neuabrechnung\nStorno zur Abrechnung vom 27.02.2026\nzugunsten Konto-Nr. 0123456789 1.153,90 EUR";
+
+            var sale = Assert.Single(Receipts.WithCancellations(text, new[] { Sale() }));
+
+            Assert.False(sale.Cancellation);
+            Assert.True(sale.NewSettlement);
         }
     }
 }
