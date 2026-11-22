@@ -48,10 +48,46 @@ namespace PdfBelege.Import
         decimal? ForexGross,
         string ForexCurrency,
         decimal? ExchangeRate,
-        string Note);
+        string Note)
+    {
+        /// <summary>
+        /// Whether the receipt cancels a purchase or sale of before (Storno): its amounts are those of the
+        /// trade turned round, the money and the shares go back.
+        /// </summary>
+        public bool Cancellation { get; init; }
+    }
 
     public static class Receipts
     {
+        static readonly System.Text.RegularExpressions.Regex StornoLine = new(@"\bStorno\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static readonly System.Text.RegularExpressions.Regex NewSettlement = new(@"Neuabr", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// The trade of a settlement that cancels a purchase or sale (Storno), which PP reads as the trade
+        /// itself: the document holds one trade, and a line of it names the cancellation, not the new
+        /// settlement that may follow it ("Neuabrechnung"). Its amounts turn round and it is marked as
+        /// <see cref="Receipt.Cancellation"/>. A report of many trades, in which one line may tell of a
+        /// cancellation, and any other receipt stay as they are.
+        /// </summary>
+        public static IReadOnlyList<Receipt> WithCancellations(string text, IReadOnlyList<Receipt> receipts)
+        {
+            bool cancels = receipts.Count(r => r.Kind is ReceiptKind.Buy or ReceiptKind.Sell) == 1
+                && text.Split('\n').Any(l => StornoLine.IsMatch(l) && !NewSettlement.IsMatch(l));
+            if (!cancels)
+                return receipts;
+            return receipts.Select(r => r.Kind is ReceiptKind.Buy or ReceiptKind.Sell
+                ? r with
+                {
+                    Amount = -r.Amount,
+                    GrossValue = -r.GrossValue,
+                    Fees = -r.Fees,
+                    Taxes = -r.Taxes,
+                    ForexGross = -r.ForexGross,
+                    Cancellation = true,
+                }
+                : r).ToList();
+        }
+
         const decimal AmountFactor = 100m;
         const decimal ShareFactor = 100_000_000m;
 

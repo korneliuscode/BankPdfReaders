@@ -100,7 +100,7 @@ namespace PdfBelege.Import
             if (result.Reader == null)
                 return new ReadDocument(path, DocumentKind.Unknown, Array.Empty<Receipt>(), null, null, Array.Empty<Check>(), null);
 
-            var receipts = Receipts.From(result);
+            var receipts = Receipts.WithCancellations(readText, Receipts.From(result));
             var numbers = Calculator.NumbersIn(readText);
             var checks = receipts.SelectMany(r => Calculator.Receipt(r, numbers)).ToList();
             var (account, isDepot) = AccountOf(readText);
