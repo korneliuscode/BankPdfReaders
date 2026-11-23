@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // The statement reader reads every booking of a Consorsbank or DAB account statement, and the
 // calculator proves with the old and new booking balance that none is missing. The statements here
 // are the public test texts of Portfolio Performance and made-up statements in today's layout.

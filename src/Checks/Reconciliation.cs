@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // Holds the documents of one bank against each other. Every securities booking of a statement has a
 // receipt of its own (settlement, credit note, tax notice); a booking without one names the receipt that
 // is missing, a receipt without its booking the statement that is. The holdings of a depot statement are

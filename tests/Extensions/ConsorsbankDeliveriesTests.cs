@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // Notices of Consorsbank that move shares without a trade. The texts follow the layout of the
 // bank's notices; names, numbers and the address are made up.
 using System;

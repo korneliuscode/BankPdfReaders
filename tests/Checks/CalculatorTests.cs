@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // The calculator checks the numbers the readers delivered against each other and against the numbers a
 // document prints. The documents here are made up.
 using System;

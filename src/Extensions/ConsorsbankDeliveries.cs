@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // Reads two notices of Consorsbank that Portfolio Performance reads not at all: shares put into the
 // depot (WERTPAPIER EINGANG), as after a fund merger that was taxed, and the taxed exchange of a fund
 // merger as a settlement (ORDERABRECHNUNG UMT.AUSGANG STEUERR.), which takes the shares out at their

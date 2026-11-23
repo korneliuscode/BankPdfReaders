@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // Checks the numbers the readers delivered against each other. It reads no document itself: a check
 // passes when the amounts a document prints add up the way the document says they do.
 using System;

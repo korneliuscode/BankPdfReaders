@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // java.math.BigDecimal on System.Decimal, and the java.text number and message formats.
 using System;
 using System.Globalization;

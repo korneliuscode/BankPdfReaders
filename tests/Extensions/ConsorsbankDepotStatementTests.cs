@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // The depot statement reader reads every position of a Consorsbank depot statement, and the calculator
 // checks number, total and quantity × price against what the statement prints. The statement here is
 // made up, in the layout of 2026.

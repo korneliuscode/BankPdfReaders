@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // Reads the depot statement of Consorsbank (Wertpapiere per <date> Depot <number>): every position
 // with quantity or nominal, name, WKN, price and market value, and the number and total the statement
 // prints, so that a calculator can prove that no position is missing. Portfolio Performance reads no

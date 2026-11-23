@@ -1,5 +1,11 @@
 bin/
 obj/
+.vs/
+.idea/
+*.user
 
-# Local measurements on real documents: never commit.
+# Real documents and local measurements on them: never commit.
 belege-lokal/
+Belege/
+*.pdf
+.env

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // The account a receipt belongs to, read from its text. The texts here are made up.
 using PdfBelege.Import;
 using Xunit;

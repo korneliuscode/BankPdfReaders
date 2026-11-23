@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // The shape of a bank document without its content: every word outside a list of general banking
 // words becomes Xxxx, every digit 9. What remains shows the layout, so a document can be discussed
 // or a reader written without anyone seeing names, amounts or account numbers.
