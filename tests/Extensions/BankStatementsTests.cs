@@ -197,6 +197,22 @@ namespace PdfBelege.Tests.Extensions
         }
 
         [Fact]
+        public void ADocumentReadBefore_IsReadFromTheTextsItKept()
+        {
+            string text = TestText("ingdiba/GiroKontoauszug02.txt");
+            var document = new ReadDocument("GiroKontoauszug02.pdf", DocumentKind.Unknown, Array.Empty<Receipt>(), null, null, Array.Empty<PdfBelege.Checks.Check>(), null)
+            {
+                Text = text,
+                LegacyText = "",
+            };
+
+            var result = Assert.Single(BankStatements.ReadAll(document));
+
+            Assert.True(result.Complete);
+            Assert.Equal(BankStatements.ReadText(text).Statement.Bookings.Count, result.Statement.Bookings.Count);
+        }
+
+        [Fact]
         public void IncomeOfSecurities_IsABookingOfTheStatementToo()
         {
             // PP leaves these to the credit notes of the securities; the account still received the money.

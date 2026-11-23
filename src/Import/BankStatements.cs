@@ -57,12 +57,22 @@ namespace PdfBelege.Import
         /// Reads the statements of a PDF, one per account it holds: from the text of PDFBox 3 and, when that
         /// does not add up, from that of PDFBox 1.8. Empty when the document prints no old and new balance.
         /// </summary>
-        public static IReadOnlyList<StatementResult> ReadAll(string pdfPath)
+        public static IReadOnlyList<StatementResult> ReadAll(string pdfPath) =>
+            ReadAll(version => PdfTextStripper.GetText(pdfPath, int.MaxValue, version), System.IO.Path.GetFileName(pdfPath));
+
+        /// <summary>
+        /// Reads the statements of a document <see cref="DocumentSet.ReadOne"/> read, from the texts it kept, so the
+        /// PDF is not opened again.
+        /// </summary>
+        public static IReadOnlyList<StatementResult> ReadAll(ReadDocument document) =>
+            ReadAll(version => version == PdfBoxVersion.V3 ? document.Text : document.LegacyText, System.IO.Path.GetFileName(document.Path));
+
+        static IReadOnlyList<StatementResult> ReadAll(Func<PdfBoxVersion, string> textOf, string name)
         {
             IReadOnlyList<StatementResult> first = null;
             foreach (var version in new[] { PdfBoxVersion.V3, PdfBoxVersion.V1_8 })
             {
-                var results = ReadAllText(PdfTextStripper.GetText(pdfPath, int.MaxValue, version), version, System.IO.Path.GetFileName(pdfPath));
+                var results = ReadAllText(textOf(version), version, name);
                 if (results.Count > 0 && results.All(r => r.Complete))
                     return results;
                 if (first == null || first.Count == 0)

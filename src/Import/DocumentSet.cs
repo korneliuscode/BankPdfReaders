@@ -50,6 +50,12 @@ namespace PdfBelege.Import
         /// settlement account of a depot; empty when it names none.
         /// </summary>
         public string SettlementAccount { get; init; } = "";
+
+        /// <summary>The text of the document as PDFBox 3 extracts it, kept so it is not extracted again.</summary>
+        public string Text { get; init; } = "";
+
+        /// <summary>The text of the document as PDFBox 1.8 extracts it, kept so it is not extracted again.</summary>
+        public string LegacyText { get; init; } = "";
     }
 
     public sealed record DocumentSetResult(IReadOnlyList<ReadDocument> Documents, ReconciliationResult Reconciliation);
@@ -68,14 +74,19 @@ namespace PdfBelege.Import
 
         public static ReadDocument ReadOne(string path)
         {
-            // Statements are read completely from the text of PDFBox 1.8, in which a booking keeps its kind in its line.
             string legacyText = PdfTextStripper.GetText(path, int.MaxValue, PdfBoxVersion.V1_8);
+            string text = PdfTextStripper.GetText(path, int.MaxValue, PdfBoxVersion.V3);
+            return ReadTexts(path, legacyText, text) with { Text = text, LegacyText = legacyText };
+        }
+
+        static ReadDocument ReadTexts(string path, string legacyText, string text)
+        {
+            // Statements are read completely from the text of PDFBox 1.8, in which a booking keeps its kind in its line.
             var statement = ConsorsbankStatement.Read(legacyText);
             if (statement != null)
                 return new ReadDocument(path, DocumentKind.AccountStatement, Array.Empty<Receipt>(), statement, null,
                     new[] { Calculator.StatementBalance(statement) }, "Kontoauszug") { Account = Digits(statement.AccountNumber) };
 
-            string text = PdfTextStripper.GetText(path, int.MaxValue, PdfBoxVersion.V3);
             var depot = ConsorsbankDepotStatement.Read(text);
             if (depot != null)
                 return new ReadDocument(path, DocumentKind.DepotStatement, Array.Empty<Receipt>(), null, depot,
