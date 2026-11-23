@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // Reads the statement of a bank account of any bank from its lines: the old and the new balance, named
 // with the words statements use for them, and every booking between them. Old balance plus the bookings
 // must give the new balance; a statement that does not add up is reported with the difference, so that
@@ -57,8 +58,11 @@ namespace PdfBelege.Import
         /// Reads the statements of a PDF, one per account it holds: from the text of PDFBox 3 and, when that
         /// does not add up, from that of PDFBox 1.8. Empty when the document prints no old and new balance.
         /// </summary>
-        public static IReadOnlyList<StatementResult> ReadAll(string pdfPath) =>
-            ReadAll(version => PdfTextStripper.GetText(pdfPath, int.MaxValue, version), System.IO.Path.GetFileName(pdfPath));
+        public static IReadOnlyList<StatementResult> ReadAll(string pdfPath)
+        {
+            using var document = UglyToad.PdfPig.PdfDocument.Open(pdfPath);
+            return ReadAll(version => PdfTextStripper.GetText(document, int.MaxValue, version), System.IO.Path.GetFileName(pdfPath));
+        }
 
         /// <summary>
         /// Reads the statements of a document <see cref="DocumentSet.ReadOne"/> read, from the texts it kept, so the

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // Reads a document as Portfolio Performance's PDFImportAssistant does: the readers try the text of
 // PDFBox 3 in turn and the first that finds items takes the document; when none finds anything, the
 // readers try the text of PDFBox 1.8 once more, against which most of them were written.
@@ -33,14 +34,20 @@ namespace PdfBelege.Import
         /// </summary>
         public static AbstractPDFExtractor[] Readers() => ReaderList.All(new Client());
 
+        // The readers build their document types and patterns in their constructors, so each thread keeps one set,
+        // as PP's import keeps its readers for all files. A reader clears its context for every document it parses,
+        // but is not safe to share between threads.
+        static readonly System.Threading.ThreadLocal<AbstractPDFExtractor[]> Shared = new(Readers);
+
         /// <summary>Reads a PDF with the text of PDFBox 3, and with that of PDFBox 1.8 when no reader finds anything.</summary>
         public static DocumentResult Read(string pdfPath)
         {
             string name = Path.GetFileName(pdfPath);
-            var first = ReadText(name, PdfTextStripper.GetText(pdfPath, int.MaxValue, PdfBoxVersion.V3), PdfBoxVersion.V3);
+            using var document = UglyToad.PdfPig.PdfDocument.Open(pdfPath);
+            var first = ReadText(name, PdfTextStripper.GetText(document, int.MaxValue, PdfBoxVersion.V3), PdfBoxVersion.V3);
             if (first.Reader != null)
                 return first;
-            var legacy = ReadText(name, PdfTextStripper.GetText(pdfPath, int.MaxValue, PdfBoxVersion.V1_8), PdfBoxVersion.V1_8);
+            var legacy = ReadText(name, PdfTextStripper.GetText(document, int.MaxValue, PdfBoxVersion.V1_8), PdfBoxVersion.V1_8);
             return legacy.Reader != null ? legacy : first;
         }
 
@@ -48,7 +55,7 @@ namespace PdfBelege.Import
         public static DocumentResult ReadText(string name, string text, PdfBoxVersion version = PdfBoxVersion.V3)
         {
             var results = new System.Collections.Generic.List<ReaderResult>();
-            foreach (var reader in Readers())
+            foreach (var reader in Shared.Value)
             {
                 var errors = new ArrayList<Exception>();
                 var items = reader.extract(PDFInputFile.createTestCase(name, text), errors);
