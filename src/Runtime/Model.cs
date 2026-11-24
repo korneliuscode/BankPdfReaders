@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EPL-1.0
+// Copyright (c) Andreas Buchen and the Portfolio Performance contributors; ported to C# by the BankPdfReaders contributors.
 // The part of the Portfolio Performance model (EPL-1.0) that the extractors and their tests use,
 // ported by hand with the same behaviour: transactions with units, buy/sell entries, money, securities.
 using System;

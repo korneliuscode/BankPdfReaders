@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // The part of Hamcrest the translated tests use, under its Java names.
 using System;
 using System.Collections;

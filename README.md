@@ -31,7 +31,7 @@ Welche übersetzt werden, steht in `tools/transpiler/files.txt`.
 dotnet test tests/PdfBelege.Tests.csproj
 ```
 
-Ergebnis heute: 2.880 Tests grün, 17 übersprungen. Die übersprungenen sind Krypto-Tests (Bison, BSDEX, Trade Republic
+Ergebnis heute: 3.079 Tests grün, 17 übersprungen. Die übersprungenen sind Krypto-Tests (Bison, BSDEX, Trade Republic
 und andere), die Name und Kursquelle aus PPs Online-Suche nach Coins prüfen; die Übersetzung hat keine Online-Suche,
 der Name des Wertpapiers bleibt so, wie er im Dokument steht. Sie stehen mit `online` in `tools/transpiler/known.txt`.
 
@@ -87,7 +87,7 @@ Beleg, hat ein Reader einen Betrag für etwas anderes gehalten.
 
 ## Neu übersetzen
 
-Nach einem Update von PP (Commit in `tools/transpiler/PP_COMMIT` anpassen):
+Nach einem Update von PP, in einem sauberen Checkout des gewünschten Commits:
 
 ```bash
 export PP_SRC=<checkout>/name.abuchen.portfolio/src/name/abuchen/portfolio
@@ -97,6 +97,10 @@ tools/transpiler/run.sh   # braucht ein JDK ab Version 21; läuft auch in Git Ba
 dotnet test tests/PdfBelege.Tests.csproj
 ```
 
+`run.sh` schreibt den Commit des Checkouts nach `tools/transpiler/PP_COMMIT` und ersetzt die alte
+Ausgabe erst, wenn alles übersetzt ist. Es bricht mit einer Meldung ab, wenn eine Datei aus `files.txt`,
+`test-files.txt` oder `test-data.txt` in PP fehlt, wenn ein übersetzter Reader nicht in der Liste von
+`PDFImportAssistant` steht oder wenn ein Eintrag in `known.txt` auf nichts mehr passt.
 Was der Übersetzer nicht ausdrücken kann, schreibt er als `#error TRANSPILE` in die Ausgabe;
 der Build schlägt dann fehl, statt still falsch zu übersetzen. Sonderfälle (eine anonyme Klasse,
 die Krypto-Suche von PP, Arität von Methodenreferenzen, was Schnittstellen aus anderen Dateien
@@ -104,8 +108,9 @@ zurückgeben) stehen in `tools/transpiler/known.txt`.
 
 ## Lizenz
 
-Die übersetzten Teile von PP stehen wie PP unter der Eclipse Public License 1.0 (`LICENSE`),
-die Herkunft der einzelnen Teile steht in `NOTICE.md`.
+Eclipse Public License 1.0 (`LICENSE`), wie Portfolio Performance, aus dem die Reader übersetzt sind.
+Herkunft, Urheber und fremde Bibliotheken stehen in `NOTICE.md`. BankPdfReaders ist ein unabhängiges
+Projekt und wird von Portfolio Performance weder betreut noch unterstützt.
 
 ## Nicht enthalten
 

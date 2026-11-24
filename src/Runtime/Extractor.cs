@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EPL-1.0
+// Copyright (c) Andreas Buchen and the Portfolio Performance contributors; ported to C# by the BankPdfReaders contributors.
 // The extraction contract of Portfolio Performance (EPL-1.0), ported by hand: the extractor interface,
 // the result items, the input file, the security cache and the one-of section of PDFParser.
 using System;

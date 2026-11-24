@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // Reads a statement of a Consorsbank or DAB settlement or overnight account completely: every booking,
 // including those of securities that Portfolio Performance leaves to the settlements, and the old and
 // new booking balance, so that a calculator can prove that no booking is missing.

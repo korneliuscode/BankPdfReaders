@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // Reads many documents at once, as an import takes them: each is a statement of an account, a depot
 // statement, a receipt that a reader of PP takes, or none of these. Each is checked on its own by the
 // calculator, and then all of them against each other.
@@ -74,8 +75,7 @@ namespace PdfBelege.Import
 
         public static ReadDocument ReadOne(string path)
         {
-            string legacyText = PdfTextStripper.GetText(path, int.MaxValue, PdfBoxVersion.V1_8);
-            string text = PdfTextStripper.GetText(path, int.MaxValue, PdfBoxVersion.V3);
+            var (text, legacyText) = PdfTextStripper.GetTexts(path);
             return ReadTexts(path, legacyText, text) with { Text = text, LegacyText = legacyText };
         }
 

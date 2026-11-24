@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // belege: reads bank documents with the translated readers of Portfolio Performance.
 //   belege text <file.pdf>                 text as the readers see it
 //   belege read <file.pdf|file.txt>...     items and errors of every document

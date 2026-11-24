@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // Text of a PDF in the layout the readers of Portfolio Performance expect: the output of PDFBox's
 // PDFTextStripper with sortByPosition = true, followed by PP's sanitizing. The steps follow PDFBox 3
 // (Apache License 2.0): LegacyPDFStreamEngine gives every glyph the height of its font and the width
@@ -53,17 +54,49 @@ namespace PdfBelege.PdfText
         public static string GetText(string path, int maxPages = int.MaxValue, PdfBoxVersion version = PdfBoxVersion.V3)
         {
             using var document = PdfDocument.Open(path);
+            return GetText(document, maxPages, version);
+        }
+
+        /// <summary>The text of a document that is already open, so it can be read in both layouts without opening it twice.</summary>
+        public static string GetText(PdfDocument document, int maxPages = int.MaxValue, PdfBoxVersion version = PdfBoxVersion.V3)
+        {
             var sb = new StringBuilder();
             foreach (var page in document.GetPages().Take(maxPages))
                 foreach (var line in Lines(document, page, version))
                     sb.Append(line).Append('\n');
-            // PP's PDFInputFile.sanitize: horizontal white space becomes a blank.
-            return System.Text.RegularExpressions.Regex.Replace(sb.ToString(), @"[\t  ᠎ -   　]", " ").Replace("\r", "");
+            return Sanitize(sb);
         }
 
-        public static IEnumerable<string> Lines(PdfDocument document, Page page, PdfBoxVersion version = PdfBoxVersion.V3)
+        /// <summary>
+        /// The text in the layouts of PDFBox 3 and 1.8 at once: the document is opened and each page and its fonts
+        /// are read once for both.
+        /// </summary>
+        public static (string Text, string LegacyText) GetTexts(string path)
         {
-            var metrics = FontMetrics.Of(document, page);
+            using var document = PdfDocument.Open(path);
+            var text = new StringBuilder();
+            var legacy = new StringBuilder();
+            foreach (var page in document.GetPages())
+            {
+                var metrics = FontMetrics.Of(document, page);
+                foreach (var line in Lines(page, metrics, PdfBoxVersion.V3))
+                    text.Append(line).Append('\n');
+                foreach (var line in Lines(page, metrics, PdfBoxVersion.V1_8))
+                    legacy.Append(line).Append('\n');
+            }
+            return (Sanitize(text), Sanitize(legacy));
+        }
+
+        static readonly System.Text.RegularExpressions.Regex HorizontalSpace = new(@"[\t  ᠎ -   　]");
+
+        /// <summary>PP's PDFInputFile.sanitize: horizontal white space becomes a blank.</summary>
+        static string Sanitize(StringBuilder sb) => HorizontalSpace.Replace(sb.ToString(), " ").Replace("\r", "");
+
+        public static IEnumerable<string> Lines(PdfDocument document, Page page, PdfBoxVersion version = PdfBoxVersion.V3) =>
+            Lines(page, FontMetrics.Of(document, page), version);
+
+        static IEnumerable<string> Lines(Page page, FontMetrics metrics, PdfBoxVersion version)
+        {
             var positions = Positions(page, metrics, version);
             if (positions.Count == 0)
                 return Array.Empty<string>();

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // The parts of java.lang the translated code calls, under their Java names.
 using System;
 using System.Globalization;

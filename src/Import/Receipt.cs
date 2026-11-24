@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // A receipt in neutral form, as an application books it: what happened, when, with which security,
 // and the money it moved on the account. It is built from the items of Portfolio Performance's readers,
 // so that nothing outside this package depends on PP's model.

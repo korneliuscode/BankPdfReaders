@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // The reconciliation holds statements, receipts and depot statements of one bank against each other.
 // All data here is made up.
 using System;

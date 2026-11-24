@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // The statements of bank accounts: the lines of a statement give every booking, and its old and new
 // balance prove that none is missing. The texts are the public test texts of Portfolio Performance;
 // those left out here are shortened in a way that their balances no longer fit their bookings.

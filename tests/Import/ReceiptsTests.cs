@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // Deliveries that PP reads but does not import come through as deliveries, so an application can book them.
 using System;
 using System.IO;

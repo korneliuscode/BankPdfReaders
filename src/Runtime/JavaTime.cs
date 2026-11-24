@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // java.time and java.util.Locale with the behaviour the extractors rely on: strict parsing of
 // DateTimeFormatter patterns (d, dd, M, MM, MMM, MMMM, L…, yy, yyyy, u…, H, HH, h, hh, m, mm, s, ss, a)
 // with locale month names, case-insensitive when the formatter asks for it.

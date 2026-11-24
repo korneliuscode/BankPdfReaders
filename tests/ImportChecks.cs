@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EPL-1.0
+// Copyright (c) Andreas Buchen and the Portfolio Performance contributors; ported to C# by the BankPdfReaders contributors.
 // Portfolio Performance's check that the currencies of an imported item fit together (EPL-1.0),
 // ported by hand for the translated tests: CheckCurrenciesAction of name.abuchen.portfolio.datatransfer.actions.
 using JavaShim;

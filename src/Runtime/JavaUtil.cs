@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: EPL-1.0
 // java.util collections, Optional, streams and the functional interfaces, under their Java names.
 using System;
 using System.Collections;
